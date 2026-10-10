@@ -21,7 +21,7 @@ const data = new SlashCommandBuilder()
   );
 
 async function execute(ctx, i) {
-  return reply(i, eph(help.render(ctx, i.member, i.options.getString('topic') ?? 'home')));
+  return reply(i, eph(help.render(ctx, i.member, i.options.getString('topic') ?? 'home', i.guildId)));
 }
 
 module.exports = { data, execute };

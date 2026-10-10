@@ -39,9 +39,25 @@ function openDatabase(file) {
     throw err;
   }
   db.exec(fs.readFileSync(SCHEMA_FILE, 'utf8'));
+  ensureColumns(db);
   runMigrations(db);
   seedDefaultConfig(db);
   return db;
+}
+
+/** Columns added after v1.1 - CREATE TABLE IF NOT EXISTS never adds them to an existing database, so do it here (idempotent). */
+const ADDED_COLUMNS = [
+  ['matches', 'hawk_players', 'INTEGER'],
+  ['matches', 'eagle_players', 'INTEGER'],
+  ['matches', 'volunteers_mode', 'TEXT'],
+  ['matches', 'volunteers_max', 'INTEGER'],
+];
+
+function ensureColumns(db) {
+  for (const [table, column, type] of ADDED_COLUMNS) {
+    const have = db.prepare(`PRAGMA table_info('${table}')`).all().some((c) => c.name === column);
+    if (!have) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
+  }
 }
 
 function runMigrations(db) {

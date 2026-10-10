@@ -27,5 +27,16 @@ module.exports = {
     if (!client.guilds.cache.has(ctx.config.discord.guildId)) {
       getLogger().warn('The bot is not a member of GUILD_ID - invite it, then run `npm run deploy`.');
     }
+    const viewerId = ctx.config.discord.viewerGuildId;
+    if (viewerId) {
+      if (client.guilds.cache.has(viewerId)) getLogger().info({ viewerGuild: viewerId }, 'Viewer server enabled (read-only: schools, loadouts, vehicles)');
+      else getLogger().warn('The bot is not a member of VIEWER_GUILD_ID - invite it, then run `npm run deploy`.');
+    }
+    // Leave any server that is neither the main nor the viewer server (e.g. added while the bot was offline).
+    for (const g of client.guilds.cache.values()) {
+      if (ctx.services.permissions.isAllowedGuild(g.id)) continue;
+      getLogger().warn({ guild: g.id, name: g.name }, 'Member of an unauthorised guild - leaving');
+      await g.leave().catch((err) => getLogger().warn({ err }, 'Could not leave guild'));
+    }
   },
 };

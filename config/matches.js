@@ -36,4 +36,31 @@ const TIER_CHOICES = Object.freeze([
   { value: 'none', cap: null, label: 'No tier limit (all tiers)' },
 ]);
 
-module.exports = { STATUS, STATUS_EMOJI, STATUS_LABEL, SIDES, SIDE_CODES, FORMAT_PRESETS, MAX_TIER, TIER_CHOICES };
+/** Quick-pick "players per side" sizes in the wizard (5 = 5v5). "Custom" opens a modal for uneven sides. */
+const PLAYER_PRESETS = Object.freeze([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 15, 20]);
+
+/**
+ * Volunteers: may schools bring extra volunteer players on top of their normal players?
+ *  OFF     - not allowed
+ *  LIMITED - up to `max` volunteers per school (e.g. max 1)
+ *  ALL     - everyone who wants to may volunteer (no limit)
+ * This is match information only - it is shown on the announcement and never written to the MTC JSON.
+ */
+const VOLUNTEER_MODES = Object.freeze({ OFF: 'OFF', LIMITED: 'LIMITED', ALL: 'ALL' });
+const VOLUNTEER_PRESETS = Object.freeze([1, 2, 3]);
+
+function volunteerLabel(mode, max) {
+  if (mode === VOLUNTEER_MODES.ALL) return 'Open to all (no limit)';
+  if (mode === VOLUNTEER_MODES.LIMITED) return `Up to ${max} per school`;
+  return 'Not allowed';
+}
+
+function playersLabel(hawk, eagle) {
+  if (hawk == null || eagle == null) return 'Not set';
+  return `${hawk} vs ${eagle}`;
+}
+
+module.exports = {
+  STATUS, STATUS_EMOJI, STATUS_LABEL, SIDES, SIDE_CODES, FORMAT_PRESETS, MAX_TIER, TIER_CHOICES,
+  PLAYER_PRESETS, VOLUNTEER_MODES, VOLUNTEER_PRESETS, volunteerLabel, playersLabel,
+};

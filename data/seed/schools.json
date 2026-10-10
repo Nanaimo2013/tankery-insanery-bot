@@ -6,18 +6,16 @@
       "short_name": "Koala Forest",
       "country": "Australia",
       "camo": [
-        "Gray"
+        "Gray",
+        "Aussie Camo",
+        "US Navy White",
+        "Mrdoc"
       ],
       "decals": [
         "83357840367739"
       ],
       "special_requirements": [],
       "tanks": [
-        {
-          "name": "Churchill VII",
-          "quantity": 1,
-          "notes": "Document entry: Tank, Infantry, Mark IV Churchill"
-        },
         {
           "name": "M36 Jackson",
           "quantity": 1,
@@ -35,8 +33,13 @@
         },
         {
           "name": "M8 Greyhound",
-          "quantity": 2,
+          "quantity": 1,
           "notes": "Document entry: M8 Light Armored Car (LAC)"
+        },
+        {
+          "name": "Sherman Firefly",
+          "quantity": 1,
+          "notes": "Document entry: Sherman VC, Firefly."
         },
         {
           "name": "M4A3E2 (76) Jumbo",
@@ -47,6 +50,11 @@
           "name": "M4A2E8 Sherman",
           "quantity": 1,
           "notes": "Document entry: M4A3 76 W HVSS (M4A3E8) Sherman"
+        },
+        {
+          "name": "M18 Hellcat",
+          "quantity": 1,
+          "notes": "Document entry: M18 Hellcat."
         }
       ],
       "equipment": [
@@ -139,24 +147,9 @@
       "special_requirements": [],
       "tanks": [
         {
-          "name": "Pz IV H",
-          "quantity": 1,
-          "notes": "Document entry: Panzer IV \"H\" (Sd.Kfz. 161.)"
-        },
-        {
           "name": "M4A2E8 Sherman",
           "quantity": 1,
           "notes": "Document entry: M4A3 76 W HVSS (M4A3E8) Sherman"
-        },
-        {
-          "name": "Pz.III M",
-          "quantity": 2,
-          "notes": "Document entry: Panzer III \"M\" (Sd.Kfz. 141.)"
-        },
-        {
-          "name": "T-34E",
-          "quantity": 2,
-          "notes": "Document entry: T-34E, (76)"
         },
         {
           "name": "M8 Greyhound",
@@ -164,9 +157,14 @@
           "notes": "Document entry: M8 Light Armored Car (LAC)"
         },
         {
-          "name": "M26 Pershing",
+          "name": "M6A2",
           "quantity": 1,
-          "notes": "Document entry: 90mm Gun Full Tracked Heavy Tank, M26 Pershing"
+          "notes": "Document entry: Heavy Tank, M6A2."
+        },
+        {
+          "name": "M26 T99",
+          "quantity": 1,
+          "notes": "Document entry: 90mm Gun Full Tracked Heavy Tank, M26/T99 'Pershing'."
         },
         {
           "name": "JgPz 38t",
@@ -176,8 +174,13 @@
         {
           "name": "Sherman Firefly",
           "quantity": 1,
-          "notes": "Document entry: Sherman VC Firefly w/ Trzyniec armour",
+          "notes": "Document entry: Sherman VC Firefly w/ Trzyniec armour.",
           "special_requirements": "Fitted with Trzyniec armour"
+        },
+        {
+          "name": "VK 16.02",
+          "quantity": 2,
+          "notes": "Document entry: Versuchskonstruktion. 16.02 Leopard."
         }
       ],
       "equipment": [
@@ -207,7 +210,8 @@
         "Gray",
         "JIETAI 1",
         "PLA DIGITAL",
-        "MERDC"
+        "MERDC",
+        "Swedish Tricolour"
       ],
       "decals": [
         "127276209009784"
@@ -335,14 +339,14 @@
       "special_requirements": [],
       "tanks": [
         {
-          "name": "Churchill VII",
+          "name": "Churchill AVRE",
           "quantity": 1,
           "notes": "Document entry: Armoured Vehicle Royal Engineers, (165mm) Tank, Infantry, Mark IV Churchill"
         },
         {
           "name": "Sherman Firefly",
-          "quantity": 2,
-          "notes": "Document entry: Sherman VC Firefly"
+          "quantity": 3,
+          "notes": "Document entry: 2x Sherman VC Firefly + 1x Sherman VC Firefly with trzyniec armor."
         },
         {
           "name": "Comet Mk.1",
@@ -351,11 +355,12 @@
         },
         {
           "name": "M18 Hellcat",
-          "quantity": 8,
+          "quantity": 7,
           "notes": "Document entry: 76mm Gun Motor Carriage M18"
         }
       ],
       "equipment": [
+        "Engineering Tool",
         "Repair Torch",
         "Binoculars",
         "Camo Net",
@@ -395,7 +400,7 @@
           "notes": "Document entry: Tiger II Ausf. \"B\". (Sd.Kfz. 182.)"
         },
         {
-          "name": "Churchill VII",
+          "name": "Churchill AVRE",
           "quantity": 1,
           "notes": "Document entry: Armoured Vehicle Royal Engineers, (165mm) Tank, Infantry, Mark IV Churchill"
         },
@@ -616,7 +621,7 @@
         },
         {
           "name": "M4A2 Sherman",
-          "quantity": 12,
+          "quantity": 11,
           "notes": "Document entry: M4A2 75 VVSS Sherman."
         },
         {
@@ -719,11 +724,6 @@
           "notes": "Document entry: Panther V \"G\" (Sd.Kfz. 171.)"
         },
         {
-          "name": "VK 16.02",
-          "quantity": 1,
-          "notes": "Document entry: Versuchskonstruktion. 16.02. Light Tank."
-        },
-        {
           "name": "T-60",
           "quantity": 2,
           "notes": "Document entry: T-60, Scout Tank."
@@ -805,7 +805,7 @@
         },
         {
           "name": "Sherman Firefly",
-          "quantity": 2,
+          "quantity": 1,
           "notes": "Document entry: Sherman VC, 17pndr Firefly.",
           "special_requirements": "250 points for add-on armour"
         },
@@ -932,7 +932,9 @@
         "Zit Military Drab",
         "RAL 8017"
       ],
-      "decals": [],
+      "decals": [
+        "5257004308"
+      ],
       "special_requirements": [],
       "tanks": [
         {
@@ -1075,7 +1077,9 @@
         "Panzer Gray",
         "UKF Olive Drab"
       ],
-      "decals": [],
+      "decals": [
+        "71195995329214"
+      ],
       "special_requirements": [],
       "tanks": [
         {
@@ -1119,11 +1123,6 @@
           "notes": "Document entry: comet mk.1"
         },
         {
-          "name": "VK 16.02",
-          "quantity": 1,
-          "notes": "Document entry: Versuchskonstruktion. 16.02 Leopard."
-        },
-        {
           "name": "M10 Wolverine",
           "quantity": 1,
           "notes": "Document entry: 3-inch GMC M10 (Wolverine)"
@@ -1142,7 +1141,7 @@
         "RAF Dark Green 2"
       ],
       "decals": [
-        "132677745537002",
+        "131028654776663",
         "113189759183644"
       ],
       "special_requirements": [],
@@ -1159,7 +1158,7 @@
         },
         {
           "name": "Comet Mk.1",
-          "quantity": 2,
+          "quantity": 1,
           "notes": "Document entry: Tank, Cruiser, Comet I. (A34) + Tank, Cruiser, Mark I Comet. (A34)"
         },
         {
@@ -1213,7 +1212,11 @@
           "notes": "Document entry: Willy jep"
         }
       ],
-      "equipment": [],
+      "equipment": [
+        "Repair Torch",
+        "Small Camo Net",
+        "Camo Net"
+      ],
       "notes": ""
     },
     {
@@ -1360,6 +1363,11 @@
           "name": "Stug III G",
           "quantity": 2,
           "notes": "Document entry: StuG III \"G\" (Sd.Kfz. 142.)"
+        },
+        {
+          "name": "M10 Wolverine",
+          "quantity": 1,
+          "notes": "Document entry: 3-inch GMC M10 (Wolverine)"
         }
       ],
       "equipment": [
@@ -1435,6 +1443,45 @@
         "Small Camo Net"
       ],
       "notes": ""
+    },
+    {
+      "name": "Maginot Girls' College",
+      "short_name": "Maginot",
+      "country": "France",
+      "camo": [
+        "n/a"
+      ],
+      "decals": [],
+      "special_requirements": [],
+      "tanks": [
+        {
+          "name": "Pz IV H",
+          "quantity": 1,
+          "notes": "Document entry: Panzer IV \"H\" (Sd.Kfz. 161.)"
+        },
+        {
+          "name": "Comet Mk.1",
+          "quantity": 1,
+          "notes": "Document entry: Tank, Cruiser, Comet I"
+        },
+        {
+          "name": "Pz.III M",
+          "quantity": 2,
+          "notes": "Document entry: Panzerkampfwagen III Sd.Kfz. 141."
+        },
+        {
+          "name": "SU-85M",
+          "quantity": 2,
+          "notes": "Document entry: SU-85M"
+        },
+        {
+          "name": "JgPz 38t",
+          "quantity": 3,
+          "notes": "Document entry: Jagdpanzer 38t. (Sd.Kfz. 138/2.)(Hetzer)"
+        }
+      ],
+      "equipment": [],
+      "notes": "Main decal colour not given in the document."
     },
     {
       "name": "Bellwall Academy",

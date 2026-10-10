@@ -37,6 +37,7 @@ function setup(extraEnv = {}) {
   const gear = {
     torch: s.equipment.add({ name: 'Repair Torch', name_id: 'Repair Torch', class_name: 'Crewman', slot: 'PassiveTools' }, null),
     binos: s.equipment.add({ name: 'Binoculars', name_id: 'Binoculars', class_name: 'Crewman', slot: 'PassiveTools' }, null),
+    sand: s.equipment.add({ name: 'Sandbags', name_id: 'Sandbags', class_name: 'Engineer', slot: 'PassiveTools' }, null),
   };
   const schools = {
     bc: s.schools.add({ name: 'BC Freedom High School', short_name: 'BC Freedom' }, null),

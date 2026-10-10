@@ -12,7 +12,7 @@ const {
 const { ValidationError, parseQuantity } = require('../utils/validators');
 const { truncate, chunkLines, matchCode } = require('../utils/formatters');
 const { parseSchedule, discordWhen } = require('../utils/time');
-const { FORMAT_PRESETS, SIDES, TIER_CHOICES } = require('../../config/matches');
+const { FORMAT_PRESETS, SIDES, TIER_CHOICES, PLAYER_PRESETS, VOLUNTEER_MODES, VOLUNTEER_PRESETS, volunteerLabel, playersLabel } = require('../../config/matches');
 const { schoolEmoji, schoolEmojiObj } = require('../../config/emojis');
 const { eph, actorOf, updateOrReply, jsonFile, reply } = require('./common');
 const { MatchService } = require('../services/MatchService');
@@ -21,7 +21,7 @@ const STEP_TITLE = {
   format: 'Match format',
   hawk: 'Hawk Republic school(s)',
   eagle: 'Eagle Federation school(s)',
-  rules: 'Tier limit, loadout & time',
+  rules: 'Rules: tier, players, volunteers & time',
   tanks: 'Select tanks',
   equipment: 'Equipment',
   review: 'Review',
@@ -86,7 +86,17 @@ function teamEmojiObj(ctx, draft, key) {
 
 function nav(sid, state, extra = []) {
   const idx = stepsOf(state).indexOf(state.step);
-  return row(...extra, btn(sid, 'back', '⬅ Back', ButtonStyle.Secondary, idx <= 0), btn(sid, 'cancel', '✖ Cancel', ButtonStyle.Danger));
+  return row(...extra, btn(sid, 'back', state.returnTo ? '⬅ Review' : '⬅ Back', ButtonStyle.Secondary, !state.returnTo && idx <= 0), btn(sid, 'cancel', '✖ Cancel', ButtonStyle.Danger));
+}
+
+/** "Continue" normally; "Done" when the referee jumped here from the review screen to change something. */
+const continueBtn = (sid, state) => btn(sid, 'next', state.returnTo ? '✅ Done - back to review' : 'Continue ➡', ButtonStyle.Success);
+
+/** Which option of the volunteers menu matches the draft. */
+function volunteerValue(d) {
+  if (d.volunteersMode === VOLUNTEER_MODES.ALL) return 'all';
+  if (d.volunteersMode === VOLUNTEER_MODES.LIMITED) return VOLUNTEER_PRESETS.includes(d.volunteersMax) ? String(d.volunteersMax) : 'custom';
+  return 'off';
 }
 
 const tierLabel = (cap) => (cap === null ? 'No tier limit' : cap === 1 ? 'Tier 1 only' : `Tier ${cap} and below`);
@@ -97,7 +107,7 @@ function render(ctx, sid, state) {
   const s = ctx.services;
   const steps = stepsOf(state);
   const idx = steps.indexOf(state.step);
-  const head = embeds.base().setTitle(`⚔️ Match Wizard - Step ${idx + 1}/${steps.length}: ${STEP_TITLE[state.step]}`);
+  const head = embeds.base().setTitle(state.returnTo && state.step !== 'review' ? `✏️ Match Wizard - Editing: ${STEP_TITLE[state.step]}` : `⚔️ Match Wizard - Step ${idx + 1}/${steps.length}: ${STEP_TITLE[state.step]}`);
   const out = { embeds: [head], components: [], content: state.notice ? `⚠️ ${state.notice}` : '' };
   state.notice = null;
   const d = state.draft;
@@ -150,14 +160,28 @@ function render(ctx, sid, state) {
   }
 
   if (state.step === 'rules') {
-    head.setDescription('Set what the schools may bring and when the match is played.');
+    head.setDescription('Set what the schools may bring, how many players fight, whether volunteers are allowed and when the match is played.');
     head.addFields(
       { name: '🎚️ Tier limit', value: `**${tierLabel(d.tierCap)}**\nVehicles above this tier cannot be brought.`, inline: true },
       { name: '📦 Loadouts', value: d.fullLoadout ? '**Full loadouts** - every school brings everything it owns (within the tier limit).' : '**Chosen vehicles** - you pick the tanks for each school.', inline: true },
+      { name: '👥 Players per side', value: `**${playersLabel(d.hawkPlayers, d.eaglePlayers)}**\n${d.hawkPlayers == null ? '_Pick how many people fight (e.g. 5 vs 5)._' : 'People fighting in total, not schools.'}`, inline: true },
+      { name: '🙋 Volunteers', value: `**${volunteerLabel(d.volunteersMode, d.volunteersMax)}**\nExtra volunteer players on top of the normal ones.`, inline: true },
       { name: '🕒 Date & time', value: d.scheduledAt ? `${discordWhen(d.scheduledAt)}\n_Entered as ${d.timezone ?? 'UTC'}; everyone sees it in their own timezone._` : '_Not set yet (optional)._' },
     );
     const opts = TIER_CHOICES.map((t) => ({ label: t.label, value: t.value, default: t.cap === d.tierCap }));
     out.components.push(row(new StringSelectMenuBuilder().setCustomId(`wz:${sid}:tier`).setPlaceholder('Tier limit').addOptions(opts)));
+    const maxPlayers = ctx.config.matches.maxPlayers;
+    const popts = PLAYER_PRESETS.filter((n) => n <= maxPlayers).map((n) => ({ label: `${n} vs ${n} players`, value: String(n), default: d.hawkPlayers === n && d.eaglePlayers === n }));
+    popts.push({ label: 'Custom…', value: 'custom', description: `Uneven sides or a bigger match (up to ${maxPlayers} per side)` });
+    out.components.push(row(new StringSelectMenuBuilder().setCustomId(`wz:${sid}:players`).setPlaceholder(`Players per side: ${playersLabel(d.hawkPlayers, d.eaglePlayers)}`).addOptions(popts)));
+    const vcur = volunteerValue(d);
+    const vopts = [
+      { label: 'Volunteers not allowed', value: 'off' },
+      ...VOLUNTEER_PRESETS.map((n) => ({ label: `Volunteers: max ${n} per school`, value: String(n) })),
+      { label: 'Volunteers: custom limit…', value: 'custom', description: 'Pick your own max per school' },
+      { label: 'Volunteers: open to all', value: 'all', description: 'Anyone who wants to may volunteer (no limit)' },
+    ].map((o) => ({ ...o, default: o.value === vcur }));
+    out.components.push(row(new StringSelectMenuBuilder().setCustomId(`wz:${sid}:vol`).setPlaceholder(`Volunteers: ${volunteerLabel(d.volunteersMode, d.volunteersMax)}`).addOptions(vopts)));
     out.components.push(
       row(
         btn(sid, 'full', d.fullLoadout ? '📦 Full loadouts: ON' : '📦 Full loadouts: OFF', d.fullLoadout ? ButtonStyle.Success : ButtonStyle.Secondary),
@@ -165,7 +189,7 @@ function render(ctx, sid, state) {
         btn(sid, 'unsched', '🗑 Clear time', ButtonStyle.Secondary, !d.scheduledAt),
       ),
     );
-    out.components.push(nav(sid, state, [btn(sid, 'next', 'Continue ➡', ButtonStyle.Success)]));
+    out.components.push(nav(sid, state, [continueBtn(sid, state)]));
     return out;
   }
 
@@ -222,28 +246,40 @@ function render(ctx, sid, state) {
         btn(sid, 'tnext', 'School ⏭', ButtonStyle.Secondary, idxKey >= keys.length - 1),
       ),
     );
-    out.components.push(nav(sid, state, [btn(sid, 'next', 'Continue ➡', ButtonStyle.Success)]));
+    out.components.push(nav(sid, state, [continueBtn(sid, state)]));
     return out;
   }
 
   if (state.step === 'equipment') {
     const all = s.equipment.list({ includeDisabled: false }).filter((e) => !e.needs_review).slice(0, 25);
     const keys = teamKeys(d);
-    if (!keys.includes(state.eqKey)) state.eqKey = keys[0];
-    const key = state.eqKey;
+    const hKeys = keys.filter((k) => k[0] === 'H');
+    const eKeys = keys.filter((k) => k[0] === 'E');
+    // One school per side is shown at a time (Hawk AND Eagle together); with 2+ schools on a side, the ◀ ▶ buttons switch which one.
+    if (!hKeys.includes(state.eqKeyH)) state.eqKeyH = hKeys[0];
+    if (!eKeys.includes(state.eqKeyE)) state.eqKeyE = eKeys[0];
     if (!state.equipInit) {
       s.matches.applyTeamEquipmentDefaults(d);
       state.equipInit = true;
     }
     const names = (ids) => truncate((ids ?? []).map((id) => `• ${s.equipment.get(id)?.name ?? `#${id}`}`).join('\n') || '_None_', 1000);
     head
-      .setColor(sideColor(ctx, key[0]))
       .setDescription(
-        '**All teams** get the basics below. On top of that every school gets **its own** equipment (taken from its loadout) - only that team receives it.\n`RemoveVehicle` is always included for everyone.',
+        '**All teams** get the basics below. On top of that every school gets **its own** equipment (taken from its loadout) - only that team receives it.\nUse the **Hawk** and **Eagle** menus to change both schools\' gear at the same time. `RemoveVehicle` is always included for everyone.',
       )
       .addFields(
         { name: '🧰 Equipment - ALL TEAMS', value: names(d.equipment) },
-        { name: `${teamText(ctx, d, key)} - extra equipment for this team only`, value: names(d.teamEquipment[key]) },
+        { name: `${teamText(ctx, d, state.eqKeyH)} - extra equipment`, value: names(d.teamEquipment[state.eqKeyH]), inline: true },
+        { name: `${teamText(ctx, d, state.eqKeyE)} - extra equipment`, value: names(d.teamEquipment[state.eqKeyE]), inline: true },
+      );
+    const gearMenu = (action, key, placeholder) =>
+      row(
+        new StringSelectMenuBuilder()
+          .setCustomId(`wz:${sid}:${action}`)
+          .setPlaceholder(truncate(placeholder, 100))
+          .setMinValues(0)
+          .setMaxValues(Math.max(1, all.length))
+          .addOptions(all.map((e) => ({ label: truncate(e.name, 100), value: String(e.id), default: (d.teamEquipment[key] ?? []).includes(e.id) }))),
       );
     out.components.push(
       row(
@@ -255,20 +291,21 @@ function render(ctx, sid, state) {
           .addOptions(all.map((e) => ({ label: truncate(e.name, 100), value: String(e.id), default: d.equipment.includes(e.id) }))),
       ),
     );
-    out.components.push(
-      row(new StringSelectMenuBuilder().setCustomId(`wz:${sid}:eqteam`).setPlaceholder('Choose the team to edit').addOptions(keys.slice(0, 25).map((k) => ({ label: truncate(teamLabel(ctx, d, k), 100), emoji: teamEmojiObj(ctx, d, k), value: k, default: k === key })))),
-    );
-    out.components.push(
-      row(
-        new StringSelectMenuBuilder()
-          .setCustomId(`wz:${sid}:eqone`)
-          .setPlaceholder('Extra equipment for the team above')
-          .setMinValues(0)
-          .setMaxValues(Math.max(1, all.length))
-          .addOptions(all.map((e) => ({ label: truncate(e.name, 100), value: String(e.id), default: (d.teamEquipment[key] ?? []).includes(e.id) }))),
-      ),
-    );
-    out.components.push(nav(sid, state, [btn(sid, 'eqreset', '↺ Reset to school gear', ButtonStyle.Secondary), btn(sid, 'next', 'Continue ➡', ButtonStyle.Success)]));
+    out.components.push(gearMenu('eqh', state.eqKeyH, `${SIDES.H.short}: ${teamLabel(ctx, d, state.eqKeyH)} - extra equipment`));
+    out.components.push(gearMenu('eqe', state.eqKeyE, `${SIDES.E.short}: ${teamLabel(ctx, d, state.eqKeyE)} - extra equipment`));
+    if (hKeys.length > 1 || eKeys.length > 1) {
+      const hi = hKeys.indexOf(state.eqKeyH);
+      const ei = eKeys.indexOf(state.eqKeyE);
+      out.components.push(
+        row(
+          btn(sid, 'eqhprev', '◀ Hawk school', ButtonStyle.Secondary, hi <= 0),
+          btn(sid, 'eqhnext', 'Hawk school ▶', ButtonStyle.Secondary, hi >= hKeys.length - 1),
+          btn(sid, 'eqeprev', '◀ Eagle school', ButtonStyle.Secondary, ei <= 0),
+          btn(sid, 'eqenext', 'Eagle school ▶', ButtonStyle.Secondary, ei >= eKeys.length - 1),
+        ),
+      );
+    }
+    out.components.push(nav(sid, state, [btn(sid, 'eqreset', '↺ Reset to school gear', ButtonStyle.Secondary), continueBtn(sid, state)]));
     return out;
   }
 
@@ -285,6 +322,13 @@ function render(ctx, sid, state) {
       btn(sid, 'save', '💾 Save draft', ButtonStyle.Secondary),
       btn(sid, 'json', '📄 Generate JSON', ButtonStyle.Primary, v.errors.length > 0),
       btn(sid, 'finalize', '✅ Finalize match', ButtonStyle.Success, v.errors.length > 0),
+    ),
+  );
+  out.components.push(
+    row(
+      btn(sid, 'editrules', '⚙️ Rules & players', ButtonStyle.Secondary),
+      btn(sid, 'edittanks', '🚜 Edit loadouts', ButtonStyle.Secondary),
+      btn(sid, 'editequip', '🧰 Edit equipment', ButtonStyle.Secondary),
     ),
   );
   out.components.push(nav(sid, state));
@@ -401,6 +445,80 @@ async function handle(ctx, i, parts) {
       d.fullLoadout = !d.fullLoadout;
       if (d.fullLoadout) s.matches.applyFullLoadout(d);
       return done();
+    case 'players': {
+      const v = i.values[0];
+      if (v === 'custom') {
+        const max = ctx.config.matches.maxPlayers;
+        const field = (cid, label, value) => {
+          const t = new TextInputBuilder().setCustomId(cid).setLabel(label).setStyle(TextInputStyle.Short).setMaxLength(3).setRequired(true);
+          if (value != null) t.setValue(String(value));
+          return row(t);
+        };
+        return i.showModal(
+          new ModalBuilder()
+            .setCustomId(`wz:${sid}:playersmodal`)
+            .setTitle('Players per side')
+            .addComponents(field('h', `Players for Hawk Republic (1–${max})`, d.hawkPlayers), field('e', `Players for Eagle Federation (1–${max})`, d.eaglePlayers)),
+        );
+      }
+      const n = Number(v);
+      s.matches.validatePlayers(n, n);
+      d.hawkPlayers = n;
+      d.eaglePlayers = n;
+      return done();
+    }
+    case 'playersmodal': {
+      const max = ctx.config.matches.maxPlayers;
+      const h = parseQuantity(i.fields.getTextInputValue('h'), { min: 1, max });
+      const e = parseQuantity(i.fields.getTextInputValue('e'), { min: 1, max });
+      s.matches.validatePlayers(h, e);
+      d.hawkPlayers = h;
+      d.eaglePlayers = e;
+      return done();
+    }
+    case 'vol': {
+      const v = i.values[0];
+      if (v === 'custom') {
+        const max = ctx.config.matches.maxPlayers;
+        const t = new TextInputBuilder().setCustomId('n').setLabel(`Max volunteers per school (1–${max})`).setStyle(TextInputStyle.Short).setMaxLength(3).setRequired(true);
+        if (d.volunteersMode === VOLUNTEER_MODES.LIMITED && d.volunteersMax) t.setValue(String(d.volunteersMax));
+        return i.showModal(new ModalBuilder().setCustomId(`wz:${sid}:volmodal`).setTitle('Volunteer limit').addComponents(row(t)));
+      }
+      if (v === 'off') Object.assign(d, { volunteersMode: VOLUNTEER_MODES.OFF, volunteersMax: null });
+      else if (v === 'all') Object.assign(d, { volunteersMode: VOLUNTEER_MODES.ALL, volunteersMax: null });
+      else {
+        const n = Number(v);
+        s.matches.validateVolunteers(VOLUNTEER_MODES.LIMITED, n);
+        Object.assign(d, { volunteersMode: VOLUNTEER_MODES.LIMITED, volunteersMax: n });
+      }
+      return done();
+    }
+    case 'volmodal': {
+      const n = parseQuantity(i.fields.getTextInputValue('n'), { min: 1, max: ctx.config.matches.maxPlayers });
+      s.matches.validateVolunteers(VOLUNTEER_MODES.LIMITED, n);
+      Object.assign(d, { volunteersMode: VOLUNTEER_MODES.LIMITED, volunteersMax: n });
+      return done();
+    }
+    case 'editrules':
+      state.returnTo = 'review';
+      go(state, 'rules');
+      return done();
+    case 'edittanks':
+      // Hand-editing vehicles means the match is no longer a pure "full loadout" - keep the current picks as the starting point.
+      if (d.fullLoadout) {
+        d.fullLoadout = false;
+        state.notice = 'Full loadouts was switched off so you can adjust the vehicles. Your current picks were kept.';
+      }
+      state.returnTo = 'review';
+      state.tankKey = teamKeys(d)[0];
+      go(state, 'tanks');
+      return done();
+    case 'editequip':
+      state.returnTo = 'review';
+      state.eqKeyH = teamKeys(d).find((k) => k[0] === 'H');
+      state.eqKeyE = teamKeys(d).find((k) => k[0] === 'E');
+      go(state, 'equipment');
+      return done();
     case 'sched': {
       const tz = s.settings.getUserTimezone(i.user.id) ?? d.timezone ?? '';
       const field = (cid, label, ph, value) => {
@@ -478,12 +596,23 @@ async function handle(ctx, i, parts) {
     case 'eqall':
       d.equipment = ids();
       return done();
-    case 'eqteam':
-      state.eqKey = i.values[0];
+    case 'eqh':
+      (d.teamEquipment ??= {})[state.eqKeyH] = ids();
       return done();
-    case 'eqone':
-      (d.teamEquipment ??= {})[state.eqKey] = ids();
+    case 'eqe':
+      (d.teamEquipment ??= {})[state.eqKeyE] = ids();
       return done();
+    case 'eqhprev':
+    case 'eqhnext':
+    case 'eqeprev':
+    case 'eqenext': {
+      const side = action[2] === 'h' ? 'H' : 'E';
+      const prop = side === 'H' ? 'eqKeyH' : 'eqKeyE';
+      const list = teamKeys(d).filter((k) => k[0] === side);
+      const idx = list.indexOf(state[prop]) + (action.endsWith('next') ? 1 : -1);
+      state[prop] = list[Math.min(Math.max(idx, 0), list.length - 1)];
+      return done();
+    }
     case 'eqreset':
       s.matches.applyTeamEquipmentDefaults(d);
       d.equipment = s.settings.getBaseEquipmentIds();
@@ -498,14 +627,27 @@ async function handle(ctx, i, parts) {
         }
       }
       if (state.step === 'rules') syncPicks(ctx, state);
+      if (state.returnTo && state.step !== 'review') {
+        const target = state.returnTo;
+        state.returnTo = null;
+        go(state, target);
+        return done();
+      }
       const steps = stepsOf(state);
       const nextStep = steps[steps.indexOf(state.step) + 1];
       go(state, nextStep);
       if (nextStep === 'tanks') state.tankKey = teamKeys(d)[0];
-      if (nextStep === 'equipment') state.eqKey = teamKeys(d)[0];
+      if (nextStep === 'equipment') { state.eqKeyH = teamKeys(d).find((k) => k[0] === 'H'); state.eqKeyE = teamKeys(d).find((k) => k[0] === 'E'); }
       return done();
     }
     case 'back': {
+      if (state.returnTo) {
+        const target = state.returnTo;
+        state.returnTo = null;
+        syncPicks(ctx, state);
+        go(state, target);
+        return done();
+      }
       const steps = stepsOf(state);
       go(state, steps[Math.max(0, steps.indexOf(state.step) - 1)]);
       return done();

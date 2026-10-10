@@ -34,6 +34,7 @@ const baseShape = {
   BACKUP_KEEP: int(14, 1, 1000),
   MAX_MATCH_TEAMS: int(10, 1, 25),
   MAX_SCHOOLS_PER_MATCH: int(20, 2, 50),
+  MAX_PLAYERS_PER_SIDE: int(50, 1, 200),
   ALLOW_DUPLICATE_SCHOOLS: bool(false),
   ALLOW_PUBLIC_LOADOUT_VIEW: bool(true),
   ALLOW_REFEREE_EXPORT: bool(true),
@@ -51,6 +52,7 @@ const discordShape = {
   DISCORD_TOKEN: z.string().min(20, 'is required'),
   CLIENT_ID: snowflake,
   GUILD_ID: snowflake,
+  VIEWER_GUILD_ID: optSnowflake,
   TI_ADMIN_ROLE_ID: snowflake,
   TI_REFEREE_ROLE_ID: snowflake,
   MATCH_CHANNEL_ID: optSnowflake,
@@ -74,18 +76,21 @@ function loadConfig(env = process.env, opts = {}) {
     throw new ConfigError(`Invalid configuration:\n${lines.join('\n')}`);
   }
   const v = parsed.data;
+  if (needDiscord && v.VIEWER_GUILD_ID && v.VIEWER_GUILD_ID === v.GUILD_ID) {
+    throw new ConfigError('Invalid configuration:\n  - VIEWER_GUILD_ID: must be a different server than GUILD_ID (leave it empty to run in one server only)');
+  }
   const hex = (c) => parseInt(String(c).replace('#', ''), 16);
   const resolve = (p) => (path.isAbsolute(p) ? p : path.resolve(ROOT, p));
   return Object.freeze({
     root: ROOT,
-    discord: { token: v.DISCORD_TOKEN, clientId: v.CLIENT_ID, guildId: v.GUILD_ID },
+    discord: { token: v.DISCORD_TOKEN, clientId: v.CLIENT_ID, guildId: v.GUILD_ID, viewerGuildId: v.VIEWER_GUILD_ID ?? null },
     roles: { admin: v.TI_ADMIN_ROLE_ID, referee: v.TI_REFEREE_ROLE_ID },
     channels: { match: v.MATCH_CHANNEL_ID, loadout: v.LOADOUT_CHANNEL_ID, adminLog: v.ADMIN_LOG_CHANNEL_ID },
     databasePath: v.DATABASE_PATH === ':memory:' ? ':memory:' : resolve(v.DATABASE_PATH),
     logLevel: v.LOG_LEVEL,
     bot: { name: v.BOT_NAME, version: v.BOT_VERSION, copyright: "© Nan's Studio's" },
     backups: { enabled: v.ENABLE_DATABASE_BACKUPS, dir: resolve(v.BACKUP_DIR), intervalHours: v.BACKUP_INTERVAL_HOURS, keep: v.BACKUP_KEEP },
-    matches: { maxTeams: v.MAX_MATCH_TEAMS, maxSchools: v.MAX_SCHOOLS_PER_MATCH, allowDuplicateSchools: v.ALLOW_DUPLICATE_SCHOOLS },
+    matches: { maxTeams: v.MAX_MATCH_TEAMS, maxSchools: v.MAX_SCHOOLS_PER_MATCH, maxPlayers: v.MAX_PLAYERS_PER_SIDE, allowDuplicateSchools: v.ALLOW_DUPLICATE_SCHOOLS },
     access: { publicLoadoutView: v.ALLOW_PUBLIC_LOADOUT_VIEW, refereeExport: v.ALLOW_REFEREE_EXPORT, adminImpliesReferee: v.ADMIN_IMPLIES_REFEREE },
     colors: {
       primary: hex(v.EMBED_COLOR_PRIMARY), success: hex(v.EMBED_COLOR_SUCCESS), error: hex(v.EMBED_COLOR_ERROR),

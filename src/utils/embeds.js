@@ -6,7 +6,7 @@
 'use strict';
 
 const { EmbedBuilder } = require('discord.js');
-const { STATUS_EMOJI, STATUS_LABEL, SIDES } = require('../../config/matches');
+const { STATUS_EMOJI, STATUS_LABEL, SIDES, volunteerLabel, playersLabel } = require('../../config/matches');
 const { truncate, chunkLines, formatLabel, timestamp } = require('./formatters');
 const { discordWhen } = require('./time');
 const { schoolEmoji, schoolEmojiUrl, withEmoji } = require('../../config/emojis');
@@ -42,6 +42,8 @@ function createEmbeds(config) {
             RULE,
             `⚔️ **MATCH**\n${truncate(title ?? `${names(side('H'))} (${SIDES.H.emoji} ${SIDES.H.name}) vs ${names(side('E'))} (${SIDES.E.emoji} ${SIDES.E.name})`, 600)}`,
             `📊 **FORMAT**\n${h.hawkCount} vs ${h.eagleCount}  •  ${h.tierCap ? `Tier ${h.tierCap} and below${h.tierCap === 1 ? ' (tier 1 only)' : ''}` : 'No tier limit'}  •  ${h.fullLoadout ? 'Full loadouts' : 'Chosen vehicles'}`,
+            ...(h.hawkPlayers != null && h.eaglePlayers != null ? [`👥 **PLAYERS**\n${playersLabel(h.hawkPlayers, h.eaglePlayers)} fighting`] : []),
+            ...(h.volunteersMode ? [`🙋 **VOLUNTEERS**\n${volunteerLabel(h.volunteersMode, h.volunteersMax)}`] : []),
             `👤 **REFEREE**\n${refereeLabel ?? `<@${h.refereeId}>`}`,
             h.scheduledAt ? `🕒 **TIME** (shown in your own timezone)\n${discordWhen(h.scheduledAt)}` : '🕒 **TIME**\nNot scheduled yet',
             `📅 **STATUS**\n${STATUS_EMOJI[h.status] ?? ''} ${STATUS_LABEL[h.status] ?? h.status}${h.id ? `  •  \`${h.code}\`` : ''}`,

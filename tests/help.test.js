@@ -85,3 +85,23 @@ test('home shows school and vehicle counts, and the directory lists every school
   assert.ok(text.includes('<:All_Stars:1555325242388512818>'));
   assert.equal(text.split('\n').length, 19);
 });
+
+test('viewer server help: Viewer badge, browsing pages only, role pages never reachable', () => {
+  const ctx = ctxFor();
+  ctx.config = loadConfig(env({ VIEWER_GUILD_ID: '777777777777777777' }));
+  ctx.services = createServices(ctx.config, { db: openDatabase(':memory:') });
+  seedDatabase(ctx.services);
+  const V = '777777777777777777';
+
+  const home = help.render(ctx, admin, 'home', V); // even an admin of the main server is just a viewer here
+  const d = home.embeds[0].toJSON();
+  assert.match(d.description, /viewer server/i);
+  assert.match(d.description, /Viewer/);
+  const ids = home.components[0].components[0].options.map((o) => o.data.value);
+  assert.deepEqual(ids, ['home', 'browse', 'schools']);
+
+  // Asking for a role-gated page in the viewer server falls back to Home instead of leaking it or throwing.
+  const asked = help.render(ctx, admin, 'admin', V);
+  assert.equal(asked.components[0].components[0].options.find((o) => o.data.default).data.value, 'home');
+  assert.deepEqual(help.pagesFor(2, true).map((p) => p.id), ['home', 'browse', 'schools']);
+});

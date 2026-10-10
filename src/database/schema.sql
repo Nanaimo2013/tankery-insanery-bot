@@ -103,6 +103,10 @@ CREATE TABLE IF NOT EXISTS matches (
   eagle_count          INTEGER NOT NULL CHECK (eagle_count >= 1),
   tier_cap             INTEGER CHECK (tier_cap IS NULL OR tier_cap >= 1),   -- NULL = no tier limit
   full_loadout         INTEGER NOT NULL DEFAULT 0,                          -- 1 = every school brings its whole (tier-limited) loadout
+  hawk_players         INTEGER,                                             -- players fighting for Hawk Republic (NULL = not set)
+  eagle_players        INTEGER,                                             -- players fighting for Eagle Federation (NULL = not set)
+  volunteers_mode      TEXT,                                                -- OFF | LIMITED | ALL (NULL = not specified, older matches)
+  volunteers_max       INTEGER,                                             -- per-school cap when volunteers_mode = LIMITED
   scheduled_at         INTEGER,                                             -- unix seconds (UTC); Discord renders it per viewer
   timezone             TEXT,                                                -- zone the referee typed the time in (informational)
   hawk_wins            INTEGER NOT NULL DEFAULT 0 CHECK (hawk_wins >= 0),

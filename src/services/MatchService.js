@@ -5,7 +5,7 @@
  */
 'use strict';
 
-const { STATUS, SIDES } = require('../../config/matches');
+const { STATUS, SIDES, VOLUNTEER_MODES } = require('../../config/matches');
 const { withEmoji } = require('../../config/emojis');
 const { ValidationError } = require('../utils/validators');
 const { matchCode, formatLabel } = require('../utils/formatters');
@@ -23,6 +23,8 @@ const MAX_ROUNDS = 99;
  * Draft shape used by the wizard and persistence:
  * { id?, refereeId, hawkCount, eagleCount, hawk:[schoolId], eagle:[schoolId],
  *   tierCap: number|null, fullLoadout: boolean, scheduledAt: number|null, timezone: string|null,
+ *   hawkPlayers: number|null, eaglePlayers: number|null,   // players fighting per side (5 = 5v5), independent of the school count
+ *   volunteersMode: 'OFF'|'LIMITED'|'ALL'|null, volunteersMax: number|null,  // volunteers per school when LIMITED
  *   vehicles: { H0: { [tankId]: qty }, E0: {...} },
  *   equipment: [equipmentId]            // overall ("the basics") - given to every team
  *   teamEquipment: { H0: [equipmentId] } // extra equipment for one team
@@ -50,8 +52,26 @@ class MatchService {
   newDraft(refereeId, hawkCount = 1, eagleCount = 1) {
     return {
       refereeId, hawkCount, eagleCount, hawk: [], eagle: [], tierCap: null, fullLoadout: false,
+      hawkPlayers: null, eaglePlayers: null, volunteersMode: VOLUNTEER_MODES.OFF, volunteersMax: null,
       scheduledAt: null, timezone: null, vehicles: {}, equipment: this.settings.getBaseEquipmentIds(), teamEquipment: {},
     };
+  }
+
+  /** Players per side (the "5" in 5v5). Both sides must be whole numbers from 1 up to MAX_PLAYERS_PER_SIDE. */
+  validatePlayers(h, e) {
+    const max = this.config.matches.maxPlayers;
+    for (const [label, n] of [['Hawk Republic', h], ['Eagle Federation', e]]) {
+      if (!Number.isInteger(n) || n < 1 || n > max) throw new ValidationError(`${label} must have between 1 and ${max} player(s).`);
+    }
+  }
+
+  /** Volunteer rule: OFF (not allowed), LIMITED (max per school) or ALL (no limit). */
+  validateVolunteers(mode, max) {
+    if (!Object.values(VOLUNTEER_MODES).includes(mode)) throw new ValidationError('Volunteers must be off, limited or open to all.');
+    if (mode === VOLUNTEER_MODES.LIMITED) {
+      const cap = this.config.matches.maxPlayers;
+      if (!Number.isInteger(max) || max < 1 || max > cap) throw new ValidationError(`The volunteer limit must be a whole number from 1 to ${cap}.`);
+    }
   }
 
   validateTeamCounts(h, e) {
@@ -117,6 +137,23 @@ class MatchService {
 
     try {
       this.validateTeamCounts(draft.hawkCount, draft.eagleCount);
+    } catch (e) {
+      errors.push(e.message);
+    }
+    const hp = draft.hawkPlayers ?? null;
+    const ep = draft.eaglePlayers ?? null;
+    if (hp === null && ep === null) warnings.push('Players per side is not set - the announcement will say "Not set". Use the rules step to pick e.g. 5 vs 5.');
+    else {
+      try {
+        this.validatePlayers(hp, ep);
+      } catch (e) {
+        errors.push(e.message);
+      }
+      if (Number.isInteger(hp) && hp < draft.hawk.length) warnings.push(`Hawk Republic has ${draft.hawk.length} schools but only ${hp} player(s).`);
+      if (Number.isInteger(ep) && ep < draft.eagle.length) warnings.push(`Eagle Federation has ${draft.eagle.length} schools but only ${ep} player(s).`);
+    }
+    try {
+      this.validateVolunteers(draft.volunteersMode ?? VOLUNTEER_MODES.OFF, draft.volunteersMax ?? null);
     } catch (e) {
       errors.push(e.message);
     }
@@ -227,6 +264,10 @@ class MatchService {
       eagleCount: draft.eagleCount,
       tierCap: draft.tierCap ?? null,
       fullLoadout: Boolean(draft.fullLoadout),
+      hawkPlayers: draft.hawkPlayers ?? null,
+      eaglePlayers: draft.eaglePlayers ?? null,
+      volunteersMode: draft.volunteersMode ?? null,
+      volunteersMax: draft.volunteersMax ?? null,
       scheduledAt: draft.scheduledAt ?? null,
       timezone: draft.timezone ?? null,
       hawkWins: draft.hawkWins ?? 0,
@@ -293,6 +334,8 @@ class MatchService {
       id: row.id, status: row.status, refereeId: row.referee_id,
       hawkCount: row.hawk_count, eagleCount: row.eagle_count,
       tierCap: row.tier_cap, fullLoadout: Boolean(row.full_loadout),
+      hawkPlayers: row.hawk_players ?? null, eaglePlayers: row.eagle_players ?? null,
+      volunteersMode: row.volunteers_mode ?? null, volunteersMax: row.volunteers_max ?? null,
       scheduledAt: row.scheduled_at, timezone: row.timezone,
       hawkWins: row.hawk_wins, eagleWins: row.eagle_wins, winner: row.winner,
       announceChannelId: row.announce_channel_id, announceMessageId: row.announce_message_id,
@@ -318,6 +361,8 @@ class MatchService {
   /** Persist a DRAFT (insert or update) in a single transaction. */
   save(draft, actor = {}) {
     this.validateTeamCounts(draft.hawkCount, draft.eagleCount);
+    if ((draft.hawkPlayers ?? null) !== null || (draft.eaglePlayers ?? null) !== null) this.validatePlayers(draft.hawkPlayers ?? null, draft.eaglePlayers ?? null);
+    this.validateVolunteers(draft.volunteersMode ?? VOLUNTEER_MODES.OFF, draft.volunteersMax ?? null);
     if (draft.id) {
       const row = this.getRow(draft.id);
       if (!row) throw new ValidationError('That match no longer exists.');
@@ -328,15 +373,19 @@ class MatchService {
 
     const tx = this.db.transaction(() => {
       let id = draft.id;
-      const fields = [draft.hawkCount, draft.eagleCount, draft.tierCap ?? null, draft.fullLoadout ? 1 : 0, draft.scheduledAt ?? null, draft.timezone ?? null];
+      const vMode = draft.volunteersMode ?? VOLUNTEER_MODES.OFF;
+      const fields = [
+        draft.hawkCount, draft.eagleCount, draft.tierCap ?? null, draft.fullLoadout ? 1 : 0, draft.scheduledAt ?? null, draft.timezone ?? null,
+        draft.hawkPlayers ?? null, draft.eaglePlayers ?? null, vMode, vMode === VOLUNTEER_MODES.LIMITED ? draft.volunteersMax : null,
+      ];
       if (id) {
         this.db
-          .prepare("UPDATE matches SET hawk_count=?, eagle_count=?, tier_cap=?, full_loadout=?, scheduled_at=?, timezone=?, updated_at=datetime('now') WHERE id=?")
+          .prepare("UPDATE matches SET hawk_count=?, eagle_count=?, tier_cap=?, full_loadout=?, scheduled_at=?, timezone=?, hawk_players=?, eagle_players=?, volunteers_mode=?, volunteers_max=?, updated_at=datetime('now') WHERE id=?")
           .run(...fields, id);
         for (const t of ['match_vehicles', 'match_equipment', 'match_teams']) this.db.prepare(`DELETE FROM ${t} WHERE match_id = ?`).run(id);
       } else {
         id = this.db
-          .prepare('INSERT INTO matches (status, referee_id, hawk_count, eagle_count, tier_cap, full_loadout, scheduled_at, timezone) VALUES (?,?,?,?,?,?,?,?)')
+          .prepare('INSERT INTO matches (status, referee_id, hawk_count, eagle_count, tier_cap, full_loadout, scheduled_at, timezone, hawk_players, eagle_players, volunteers_mode, volunteers_max) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)')
           .run(STATUS.DRAFT, draft.refereeId, ...fields).lastInsertRowid;
       }
       const insTeam = this.db.prepare('INSERT INTO match_teams (match_id, side, slot, school_id) VALUES (?,?,?,?)');

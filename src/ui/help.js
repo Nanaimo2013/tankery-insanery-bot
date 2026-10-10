@@ -6,7 +6,7 @@
 'use strict';
 
 const { ActionRowBuilder, ButtonBuilder, ButtonStyle, StringSelectMenuBuilder } = require('discord.js');
-const { LEVELS } = require('../../config/permissions');
+const { LEVELS, VIEWER_HELP_PAGES } = require('../../config/permissions');
 const { SIDES, STATUS_EMOJI, MAX_TIER } = require('../../config/matches');
 const { withEmoji } = require('../../config/emojis');
 const { truncate, chunkLines } = require('../utils/formatters');
@@ -35,18 +35,20 @@ const PAGES = [
     id: 'home', emoji: '🏠', label: 'Home', level: 0, blurb: 'Start here - what the bot does and where to go next',
     build: (h) => {
       const { s, config } = h;
-      const who = LEVEL_INFO[h.level];
+      const who = h.viewer ? { badge: '👀', name: 'Viewer' } : LEVEL_INFO[h.level];
       const role = h.level === 2 ? `<@&${config.roles.admin}>` : h.level === 1 ? `<@&${config.roles.referee}>` : null;
       let active = 0;
       try { active = s.matches.list({ status: 'ACTIVE', limit: 100 }).length; } catch { /* ignore */ }
-      const menu = pagesFor(h.level).filter((p) => p.id !== 'home').map((p) => `${p.emoji} **${p.label}** - ${p.blurb}`);
+      const menu = pagesFor(h.level, h.viewer).filter((p) => p.id !== 'home').map((p) => `${p.emoji} **${p.label}** - ${p.blurb}`);
       return {
         title: '📖 Tankery Insanery - Help Center',
         description: [
           RULE,
           `**${config.bot.name}** runs the Tankery Insanery tournaments: schools with fixed vehicle inventories, referee-run matches between ${side('H')} and ${side('E')}, and ready-to-use **MTC loadout JSON**.`,
           `${who.badge} **Your access:** ${who.name}${role ? ` (${role})` : ''}`,
-          h.level < 2 ? `_Pages for ${h.level === 0 ? 'TI Referees and TI Admins' : 'TI Admins'} appear here when you get the role._` : '_You can see every help page._',
+          h.viewer
+            ? '👀 **This is the viewer server** - browse schools, loadouts and vehicles here. Matchmaking and everything else live in the **main Tankery Insanery server**.'
+            : h.level < 2 ? `_Pages for ${h.level === 0 ? 'TI Referees and TI Admins' : 'TI Admins'} appear here when you get the role._` : '_You can see every help page._',
           RULE,
         ].join('\n\n'),
         fields: [
@@ -72,7 +74,7 @@ const PAGES = [
         fields.push(field('🎖️ TI Referee - run your first match', [
           '1️⃣ `/match create` - the wizard walks you through everything',
           '2️⃣ Choose the format, then the Hawk and Eagle schools',
-          '3️⃣ Set the tier limit, full loadout and time, then pick vehicles and equipment',
+          '3️⃣ Set the tier limit, players per side (e.g. 5v5), volunteers, full loadout and time, then pick vehicles and equipment',
           '4️⃣ Review, then **✅ Finalize** - the match is announced publicly',
           '5️⃣ When it is time: **🔥 Start**, record round wins, then **🏁 Finish**',
           '6️⃣ **📥 Export JSON** gives you the MTC loadout file',
@@ -107,7 +109,7 @@ const PAGES = [
           ['/tank info <tank>', 'nation, type, era, tier and the exact MTC NameID'],
         ])),
         field('ℹ️ Good to know', [
-          `• ${h.config.access.publicLoadoutView ? 'Anyone can open `/school view` and `/school tanks`.' : 'Opening a school\'s loadout (`/school view`, `/school tanks`) needs the **TI Referee** role on this server.'}`,
+          `• ${h.viewer || h.config.access.publicLoadoutView ? 'Anyone can open `/school view` and `/school tanks`.' : 'Opening a school\'s loadout (`/school view`, `/school tanks`) needs the **TI Referee** role on this server.'}`,
           '• Each school shows its own emoji, so you can spot it at a glance.',
           '• ⚠️ next to a vehicle = its MTC NameID is not verified yet, so it can\'t be used in matches.',
           '• 🔴 = disabled.',
@@ -138,13 +140,13 @@ const PAGES = [
           '**1️⃣ Format** - 1v1 up to 5v5, or **Custom** for uneven sides (e.g. 2 vs 3)',
           `**2️⃣ ${SIDES.H.name}** schools`,
           `**3️⃣ ${SIDES.E.name}** schools`,
-          '**4️⃣ Rules** - tier limit, **full loadout** on/off, date & time',
+          '**4️⃣ Rules** - tier limit, **players per side** (5v5...), **volunteers** (off / max per school / all), **full loadout** on/off, date & time',
           '**5️⃣ Tanks** - pick vehicles and amounts _(skipped when full loadout is on)_',
           '**6️⃣ Equipment** - basics for all teams + extra gear per school',
           '**7️⃣ Review** - check everything, then **✅ Finalize**',
         ].join('\n')),
         field('✅ What Finalize does', '• Checks the match one last time and freezes it (status 🟢 **Ready**)\n• Posts the public announcement in the match channel\n• Posts the MTC loadout JSON in the loadout channel (if one is configured)'),
-        field('💡 Tips', '• Use ⬅ **Back** at any time - nothing is lost\n• The vehicle list shows how many each school owns and your current selection\n• Red warnings under the review tell you exactly what is missing'),
+        field('💡 Tips', '• Use ⬅ **Back** at any time - nothing is lost\n• On the review screen use **⚙️ Rules & players**, **🚜 Edit loadouts** or **🧰 Edit equipment** to change something without starting over\n• The vehicle list shows how many each school owns and your current selection\n• Red warnings under the review tell you exactly what is missing'),
       ],
     }),
   },
@@ -275,14 +277,18 @@ const PAGES = [
 ];
 
 const byId = new Map(PAGES.map((p) => [p.id, p]));
-const pagesFor = (level) => PAGES.filter((p) => p.level <= level);
+/** Pages a user may open. `viewer` = the read-only viewer server: only the browsing pages. */
+const pagesFor = (level, viewer = false) => PAGES.filter((p) => p.level <= level && (!viewer || VIEWER_HELP_PAGES.includes(p.id)));
 
 // -------------------------------------------------------------------------------------------------
-function render(ctx, member, pageId = 'home') {
+function render(ctx, member, pageId = 'home', guildId) {
   const { permissions } = ctx.services;
-  const level = permissions.levelOf(member);
+  const viewer = permissions.isViewerGuild(guildId);
+  const level = viewer ? 0 : permissions.levelOf(member);
 
   let page = byId.get(pageId) ?? byId.get('home');
+
+  if (viewer && !VIEWER_HELP_PAGES.includes(page.id)) page = byId.get('home');
 
   if (page.level > level) {
     throw new ValidationError(
@@ -290,10 +296,11 @@ function render(ctx, member, pageId = 'home') {
     );
   }
 
-  const list = pagesFor(level);
+  const list = pagesFor(level, viewer);
   const idx = list.findIndex((p) => p.id === page.id);
 
   const h = {
+    viewer,
     ctx,
     s: ctx.services,
     config: ctx.config,
@@ -430,8 +437,9 @@ async function handle(ctx, i, parts) {
   else if (action === 'prev') {
     const currentPage = byId.get(currentPageId) ?? byId.get('home');
 
-    const level = ctx.services.permissions.levelOf(i.member);
-    const list = pagesFor(level);
+    const viewer = ctx.services.permissions.isViewerGuild(i.guildId);
+    const level = viewer ? 0 : ctx.services.permissions.levelOf(i.member);
+    const list = pagesFor(level, viewer);
 
     const idx = list.findIndex(
       (p) => p.id === currentPage.id
@@ -457,8 +465,9 @@ async function handle(ctx, i, parts) {
   else if (action === 'next') {
     const currentPage = byId.get(currentPageId) ?? byId.get('home');
 
-    const level = ctx.services.permissions.levelOf(i.member);
-    const list = pagesFor(level);
+    const viewer = ctx.services.permissions.isViewerGuild(i.guildId);
+    const level = viewer ? 0 : ctx.services.permissions.levelOf(i.member);
+    const list = pagesFor(level, viewer);
 
     const idx = list.findIndex(
       (p) => p.id === currentPage.id
@@ -482,7 +491,7 @@ async function handle(ctx, i, parts) {
 
   return updateOrReply(
     i,
-    render(ctx, i.member, target || 'home')
+    render(ctx, i.member, target || 'home', i.guildId)
   );
 }
 

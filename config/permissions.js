@@ -12,6 +12,8 @@
 const LEVELS = Object.freeze({ PUBLIC: 0, REFEREE: 1, ADMIN: 2 });
 
 const ACTIONS = Object.freeze({
+  help: 'PUBLIC',
+
   'match.create': 'REFEREE',
   'match.panel': 'REFEREE',
   'match.view': 'REFEREE',
@@ -66,4 +68,29 @@ const ACTIONS = Object.freeze({
   'admin.equipment.base': 'ADMIN',
 });
 
-module.exports = { LEVELS, ACTIONS };
+/*
+ * The optional VIEWER server (VIEWER_GUILD_ID) is read-only: people there can browse schools, loadouts and
+ * vehicles, nothing else. Only the actions below work in it - everything else (matchmaking, referee tools, admin
+ * tools, editing) exists in the MAIN server only. Roles never apply in the viewer server.
+ */
+const VIEWER_ACTIONS = Object.freeze(
+  new Set([
+    'help',
+    'school.list',
+    'school.view',
+    'school.tanks',
+    'school.loadout.view',
+    'loadout.view',
+    'tank.list',
+    'tank.search',
+    'tank.info',
+  ]),
+);
+
+/** Help pages shown in the viewer server. */
+const VIEWER_HELP_PAGES = Object.freeze(['home', 'browse', 'schools']);
+
+/** Button/menu families (customId prefix) that may be used in the viewer server: lists and help only. */
+const VIEWER_COMPONENT_PREFIXES = Object.freeze(new Set(['ls', 'hp']));
+
+module.exports = { LEVELS, ACTIONS, VIEWER_ACTIONS, VIEWER_HELP_PAGES, VIEWER_COMPONENT_PREFIXES };

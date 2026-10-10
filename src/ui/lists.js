@@ -86,7 +86,7 @@ async function handle(ctx, i, parts) {
   const [, kindOrSearch, a, ...rest] = parts;
   if (kindOrSearch === 'search') {
     const kind = a;
-    if (!ctx.services.permissions.can(i.member, ACTION[kind])) throw new ValidationError('You do not have permission to do that.');
+    if (!ctx.services.permissions.can(i.member, ACTION[kind], i.guildId)) throw new ValidationError('You do not have permission to do that.');
     if (i.isButton()) {
       const modal = new ModalBuilder()
         .setCustomId(`ls:search:${kind}`)
@@ -98,7 +98,7 @@ async function handle(ctx, i, parts) {
     return updateOrReply(i, render(ctx, kind, 0, q, i.user));
   }
   const kind = kindOrSearch;
-  if (!ACTION[kind] || !ctx.services.permissions.can(i.member, ACTION[kind])) throw new ValidationError('You do not have permission to do that.');
+  if (!ACTION[kind] || !ctx.services.permissions.can(i.member, ACTION[kind], i.guildId)) throw new ValidationError('You do not have permission to do that.');
   const arg = rest.join(':') || '-';
   return updateOrReply(i, render(ctx, kind, Number(a) || 0, arg, i.user));
 }

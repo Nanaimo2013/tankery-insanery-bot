@@ -148,7 +148,7 @@ npm start
 
 1. Create an application in the Discord Developer Portal → **Bot** → copy the token (`DISCORD_TOKEN`) and the Application ID (`CLIENT_ID`).
 2. Invite the bot with the scopes `bot applications.commands` and the permissions *View Channels, Send Messages, Embed Links, Attach Files*.
-3. Enable **Developer Mode** in Discord and copy the server ID (`GUILD_ID`) and the two role IDs (`TI_ADMIN_ROLE_ID`, `TI_REFEREE_ROLE_ID`).
+3. Enable **Developer Mode** in Discord and copy the server ID (`GUILD_ID`) and the two role IDs (`TI_ADMIN_ROLE_ID`, `TI_REFEREE_ROLE_ID`). Want a second read-only server too? Also copy its ID into `VIEWER_GUILD_ID` (see [Two servers](#-two-servers-main--viewer)).
 4. Optional channels: `MATCH_CHANNEL_ID` (announcements), `LOADOUT_CHANNEL_ID` (JSON files), `ADMIN_LOG_CHANNEL_ID` (audit mirror).
 
 > Referees are made with the Discord role, not with a bot command.
@@ -194,7 +194,7 @@ npm start
 | 1️⃣ Format | 1v1 up to 5v5, or **Custom** for uneven sides |
 | 2️⃣ Hawk Republic | The school(s) playing for Hawk |
 | 3️⃣ Eagle Federation | The school(s) playing for Eagle |
-| 4️⃣ Rules | Tier limit, **full loadout** switch, date & time |
+| 4️⃣ Rules | Tier limit, **players per side** (5v5, uneven, custom), **volunteers** (not allowed / max N per school / open to all), **full loadout** switch, date & time |
 | 5️⃣ Tanks | Vehicles and amounts _(skipped when full loadout is on)_ |
 | 6️⃣ Equipment | Basics for all teams + extra gear per school |
 | 7️⃣ Review | Check everything, then **✅ Finalize** |
@@ -255,7 +255,8 @@ Every variable is validated at startup - missing or invalid values print a clear
 |----------|-------------|
 | `DISCORD_TOKEN` | Bot token |
 | `CLIENT_ID` | Application ID |
-| `GUILD_ID` | Your server ID (the bot leaves other servers) |
+| `GUILD_ID` | Your **main** server ID - everything works here (matchmaking, referee and admin tools, loadouts…) |
+| `VIEWER_GUILD_ID` | *(optional)* A second, **read-only viewer** server - see [Two servers](#-two-servers-main--viewer). Must differ from `GUILD_ID` |
 | `TI_ADMIN_ROLE_ID` | Role ID of **TI Admin** |
 | `TI_REFEREE_ROLE_ID` | Role ID of **TI Referee** |
 
@@ -279,6 +280,7 @@ Every variable is validated at startup - missing or invalid values print a clear
 | `LOG_LEVEL` | `info` | `fatal` … `trace`, `silent` |
 | `MAX_MATCH_TEAMS` | `10` | Maximum teams in a match |
 | `MAX_SCHOOLS_PER_MATCH` | `20` | Maximum schools in a match |
+| `MAX_PLAYERS_PER_SIDE` | `50` | Maximum players per side you can set in the match wizard |
 | `ALLOW_DUPLICATE_SCHOOLS` | `false` | Let a school play on both sides |
 | `ALLOW_PUBLIC_LOADOUT_VIEW` | `true` | Everyone can open school loadouts |
 | `ALLOW_REFEREE_EXPORT` | `true` | Referees can export MTC JSON |
@@ -372,9 +374,32 @@ Volumes `tankery-data` (`/app/data`) and `tankery-backups` (`/app/backups`) pers
 Guild commands update instantly:
 
 ```bash
-npm run deploy             # register
-npm run deploy -- --clear  # remove all commands from the guild
+npm run deploy                     # register in the main server (and the viewer server, if VIEWER_GUILD_ID is set)
+npm run deploy -- --clear          # remove the commands from every configured server
+npm run deploy -- --viewer         # only touch the viewer server
+npm run deploy -- --main --clear   # only clear the main server
 ```
+
+---
+
+## 🖥️ Two servers (main + viewer)
+
+One bot can run in **two** Discord servers that share the same database:
+
+| | Main server (`GUILD_ID`) | Viewer server (`VIEWER_GUILD_ID`, optional) |
+|---|---|---|
+| Purpose | Everything: matchmaking, referee & admin tools, editing loadouts and the catalogue | A read-only place to look things up |
+| Commands | All of them | `/school list`, `/school view`, `/school tanks`, `/school loadout view`, `/loadout view`, `/tank list`, `/tank search`, `/tank info`, `/help` |
+| Roles | TI Admin / TI Referee as usual | Not used - nobody can change anything there |
+
+Set it up:
+
+1. Invite the **same bot** to the second server (scopes `bot applications.commands`).
+2. Put that server's ID in `VIEWER_GUILD_ID` in `.env` (leave it empty to keep a single server).
+3. Run `npm run deploy` (or restart - `start.sh` deploys on start). The viewer server only receives the browsing commands, so match/admin/edit commands never show up in the slash-command menu there.
+4. Restart the bot.
+
+Changes made in the main server (new schools, updated loadouts, new vehicles) show up in the viewer server straight away. The bot still leaves any server that is neither the main nor the viewer server.
 
 ---
 
@@ -404,7 +429,8 @@ npm test        # node --test tests/*.test.js
 ## 🔒 Security
 
 - Role checks on **every** command and component interaction
-- Guild lock - the bot leaves other servers
+- Guild lock - the bot leaves any server that is not the main (or optional viewer) server
+- The viewer server is enforced read-only on the server side too: only browsing actions run there, roles are ignored
 - Per-user rate limiting
 - Wizard sessions are bound to their owner
 - Parameterised SQL only, zod input validation

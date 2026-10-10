@@ -5,7 +5,7 @@
  */
 'use strict';
 
-const { LEVELS, ACTIONS } = require('../../config/permissions');
+const { LEVELS, ACTIONS, VIEWER_ACTIONS } = require('../../config/permissions');
 
 /**
  * Server-side permission checks. Works with discord.js GuildMember objects
@@ -49,16 +49,42 @@ class PermissionService {
     return LEVELS[rule];
   }
 
-  can(member, action) {
+  /**
+   * Can this member run `action`? Pass the guild id when you have it (interaction.guildId):
+   * in the read-only VIEWER server only the VIEWER_ACTIONS work, and roles are ignored.
+   */
+  can(member, action, guildId) {
+    if (guildId !== undefined) {
+      const kind = this.guildKind(guildId);
+      if (kind === null) return false;
+      if (kind === 'viewer') return VIEWER_ACTIONS.has(action);
+    }
     const need = this.requiredLevel(action);
     if (need === LEVELS.PUBLIC) return true;
     if (need === LEVELS.REFEREE) return this.isReferee(member);
     return this.isAdmin(member);
   }
 
-  /** Interactions must come from the configured guild. */
+  /** 'main' (GUILD_ID), 'viewer' (VIEWER_GUILD_ID, optional) or null for any other server. */
+  guildKind(guildId) {
+    if (!guildId) return null;
+    if (guildId === this.config.discord.guildId) return 'main';
+    if (this.config.discord.viewerGuildId && guildId === this.config.discord.viewerGuildId) return 'viewer';
+    return null;
+  }
+
+  /** True only for the MAIN server. */
   isCorrectGuild(guildId) {
-    return Boolean(guildId) && guildId === this.config.discord.guildId;
+    return this.guildKind(guildId) === 'main';
+  }
+
+  isViewerGuild(guildId) {
+    return this.guildKind(guildId) === 'viewer';
+  }
+
+  /** True for the main server and the viewer server - the only places the bot may operate. */
+  isAllowedGuild(guildId) {
+    return this.guildKind(guildId) !== null;
   }
 
   /** Admins may manage any match; referees only the ones they created. */

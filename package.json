@@ -22,7 +22,8 @@
     "validate": "node scripts/validate.js",
     "test": "node --test tests/*.test.js",
     "fill:loadout": "node scripts/fill-loadout.js",
-    "emojis:preview": "node scripts/emoji-preview.js"
+    "emojis:preview": "node scripts/emoji-preview.js",
+    "check": "node scripts/check-guilds.js"
   },
   "dependencies": {
     "better-sqlite3": "^13.0.3",

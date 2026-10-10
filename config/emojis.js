@@ -19,7 +19,7 @@ const TEAM_EMOJIS = Object.freeze({
   E: E('Eage_Federation', '1555328175276425348'),
 });
 
-/** [pattern matched against the lower-cased school name with everything but a-z0-9 removed, emoji] */
+/** [pattern matched against the lower-cased school name with everything, emoji] */
 const SCHOOL_EMOJI_RULES = [
   [/allstars/, E('All_Stars', '1555325242388512818')],
   [/koala/, E('Koala', '1555319911192993914')],
@@ -40,6 +40,7 @@ const SCHOOL_EMOJI_RULES = [
   [/viking/, E('Viking', '1555326418005794876')],
   [/yogurt/, E('Yogurt', '1555319889328083054')],
   [/bellwall/, E('Bellwall', '1555319922488381480')],
+  [/maginot/, E('Maginot', '1558369187796090930')],
 ];
 
 const norm = (s) => String(s ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '');
