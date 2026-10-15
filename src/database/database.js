@@ -51,6 +51,11 @@ const ADDED_COLUMNS = [
   ['matches', 'eagle_players', 'INTEGER'],
   ['matches', 'volunteers_mode', 'TEXT'],
   ['matches', 'volunteers_max', 'INTEGER'],
+  ['matches', 'night_battles', 'INTEGER'],
+  ['matches', 'no_player_cap', 'INTEGER NOT NULL DEFAULT 0'],
+  ['matches', 'banned_maps', "TEXT NOT NULL DEFAULT '[]'"],
+  ['matches', 'volunteer_blocked_schools', "TEXT NOT NULL DEFAULT '[]'"],
+  ['matches', 'terms_notes', 'TEXT'],
 ];
 
 function ensureColumns(db) {

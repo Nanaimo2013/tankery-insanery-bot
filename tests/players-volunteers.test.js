@@ -8,7 +8,7 @@ const Database = require('better-sqlite3');
 const { setup, draftFor, referee } = require('./helpers');
 const { createEmbeds } = require('../src/utils/embeds');
 const { openDatabase } = require('../src/database/database');
-const { VOLUNTEER_MODES, volunteerLabel, playersLabel } = require('../config/matches');
+const { VOLUNTEER_MODES, volunteerLabel, tanksLabel } = require('../config/matches');
 
 function pick(d, key, tank, qty) { (d.vehicles[key] ??= {})[tank.id] = qty; }
 const ready = (s, schools, tanks) => {
@@ -17,12 +17,12 @@ const ready = (s, schools, tanks) => {
   return d;
 };
 
-test('players per side: 5v5, 1v1, uneven and big matches are valid; 0 and over the cap are not', () => {
+test('tanks per side: 5v5, 1v1, uneven and big matches are valid; 0 and over the cap are not', () => {
   const { s } = setup();
   for (const [a, b] of [[5, 5], [1, 1], [4, 6], [10, 10], [50, 50]]) assert.doesNotThrow(() => s.matches.validatePlayers(a, b), `${a}v${b}`);
-  assert.throws(() => s.matches.validatePlayers(0, 5), /Hawk Republic must have between 1 and 50/);
+  assert.throws(() => s.matches.validatePlayers(0, 5), /Hawk Republic must have between 1 and 50 tank/);
   assert.throws(() => s.matches.validatePlayers(5, 51), /Eagle Federation must have between 1 and 50/);
-  assert.throws(() => s.matches.validatePlayers(2.5, 5), /player/);
+  assert.throws(() => s.matches.validatePlayers(2.5, 5), /tank/);
 });
 
 test('MAX_PLAYERS_PER_SIDE is configurable', () => {
@@ -62,19 +62,19 @@ test('volunteer rules are validated', () => {
   assert.match(s.matches.validate(d).errors.join('\n'), /off, limited or open to all/);
 });
 
-test('players not set is only a warning; fewer players than schools is a warning', () => {
+test('tanks not set is only a warning; fewer tanks than schools is a warning', () => {
   const { s, schools, tanks } = setup();
   const d = ready(s, schools, tanks);
   let v = s.matches.validate(d);
   assert.deepEqual(v.errors, []);
-  assert.match(v.warnings.join('\n'), /Players per side is not set/);
+  assert.match(v.warnings.join('\n'), /Tanks per side is not set/);
 
   const two = draftFor(s, 2, 1, [schools.bc.id, schools.saun.id], [schools.kuro.id]);
   pick(two, 'H0', tanks.pershing, 1); pick(two, 'H1', tanks.pershing, 1); pick(two, 'E0', tanks.tiger, 1);
   Object.assign(two, { hawkPlayers: 1, eaglePlayers: 1 });
   v = s.matches.validate(two);
   assert.deepEqual(v.errors, []);
-  assert.match(v.warnings.join('\n'), /Hawk Republic has 2 schools but only 1 player/);
+  assert.match(v.warnings.join('\n'), /Hawk Republic has 2 schools but only 1 tank/);
 });
 
 test('players and volunteers never change the MTC JSON', () => {
@@ -87,15 +87,15 @@ test('players and volunteers never change the MTC JSON', () => {
   assert.equal(s.matches.finalize(saved.id, { id: d.refereeId, member: referee }).status, 'READY');
 });
 
-test('the announcement shows players and volunteers', () => {
+test('the announcement shows tanks and volunteers', () => {
   const { s, config, schools, tanks } = setup();
   const embeds = createEmbeds(config);
   const d = ready(s, schools, tanks);
   const text = (x) => embeds.match(s.matches.hydrate(x), { title: 't' })[0].toJSON().description;
 
-  assert.doesNotMatch(text(d), /PLAYERS/); // not set yet
+  assert.doesNotMatch(text(d), /TANKS/); // not set yet
   Object.assign(d, { hawkPlayers: 5, eaglePlayers: 5, volunteersMode: 'LIMITED', volunteersMax: 1 });
-  assert.match(text(d), /PLAYERS\*\*\n5 vs 5 fighting/);
+  assert.match(text(d), /TANKS\*\*\n5 vs 5 tanks fighting/);
   assert.match(text(d), /VOLUNTEERS\*\*\nUp to 1 per school/);
   Object.assign(d, { volunteersMode: 'ALL' });
   assert.match(text(d), /Open to all/);
@@ -107,8 +107,8 @@ test('labels', () => {
   assert.equal(volunteerLabel('OFF'), 'Not allowed');
   assert.equal(volunteerLabel('LIMITED', 2), 'Up to 2 per school');
   assert.equal(volunteerLabel('ALL'), 'Open to all (no limit)');
-  assert.equal(playersLabel(5, 5), '5 vs 5');
-  assert.equal(playersLabel(null, null), 'Not set');
+  assert.equal(tanksLabel(5, 5), '5 vs 5');
+  assert.equal(tanksLabel(null, null), 'Not set');
 });
 
 test('an existing database from before this update is upgraded in place (matches keep working)', () => {

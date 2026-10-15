@@ -6,7 +6,7 @@
 'use strict';
 
 const {
-  ActionRowBuilder, ButtonBuilder, ButtonStyle, ModalBuilder, TextInputBuilder, TextInputStyle, UserSelectMenuBuilder,
+  ActionRowBuilder, ButtonBuilder, ButtonStyle, ModalBuilder, TextInputBuilder, TextInputStyle, UserSelectMenuBuilder, PermissionFlagsBits,
 } = require('discord.js');
 const { ValidationError, parseQuantity } = require('../utils/validators');
 const { matchCode, truncate } = require('../utils/formatters');
@@ -23,13 +23,23 @@ const noMentions = { parse: [] };
 // ---------------------------------------------------------------------------------------------
 // Public announcement (match channel). It carries NO buttons: only the referee's private panel
 // (/match panel) can start, cancel, score or edit a match. The message is edited in place whenever
-// the match changes.
+// the match changes. It shows the match information only - NO vehicles and NO equipment. The full
+// match (with loadouts and equipment) is sent on request with the referee panel's "Send full match" button.
 // ---------------------------------------------------------------------------------------------
 function announceEmbeds(ctx, id) {
   const s = ctx.services;
   const d = s.matches.load(id);
+  return ctx.embeds.match(s.matches.hydrate(d), { title: s.matches.titleRich(d), result: s.matches.result(d, { rich: true }), compact: true });
+}
+
+/** The complete match: info + every school's vehicles and equipment. */
+function fullMatchEmbeds(ctx, id) {
+  const s = ctx.services;
+  const d = s.matches.load(id);
   return ctx.embeds.match(s.matches.hydrate(d), { title: s.matches.titleRich(d), result: s.matches.result(d, { rich: true }) });
 }
+
+const SENDABLE = [STATUS.READY, STATUS.ACTIVE, STATUS.COMPLETED];
 
 async function channelFor(ctx, id) {
   if (!id) return null;
@@ -142,7 +152,10 @@ function viewPayload(ctx, id, member, userId) {
     if (admin && [STATUS.READY, STATUS.ACTIVE, STATUS.CANCELLED].includes(d.status)) misc.push(btn(`mt:reopen:${id}`, '🔓 Re-open'));
     if (misc.length) components.push(row(...misc));
   }
-  if (canExport) components.push(row(btn(`mt:copy:${id}`, '📋 Copy JSON'), btn(`mt:export:${id}`, '📥 Export JSON')));
+  const tools = [];
+  if (canExport) tools.push(btn(`mt:copy:${id}`, '📋 Copy JSON'), btn(`mt:export:${id}`, '📥 Export JSON'));
+  if ((canExport || manage) && SENDABLE.includes(d.status)) tools.push(btn(`mt:sendfull:${id}`, '📤 Send full match', ButtonStyle.Primary));
+  if (tools.length) components.push(row(...tools));
   return { embeds: embeds.slice(0, 10), components, content: '' };
 }
 
@@ -162,6 +175,45 @@ async function sendCopy(ctx, i, id) {
   const block = `\`\`\`json\n${json}\n\`\`\``;
   if (block.length <= 1950) return reply(i, eph({ content: block }));
   return reply(i, eph({ content: 'ℹ️ Too long for a chat message - here it is as a file (open it and copy).', files: [jsonFile(`${matchCode(id)}.json`, json)] }));
+}
+
+/** Post the full match (loadouts + equipment) into a THREAD of this server, chosen by its thread ID. */
+async function sendFullMatch(ctx, i, id, rawThread) {
+  const s = ctx.services;
+  if (!(s.permissions.canExportMatch(i.member) || s.permissions.canManageMatch(i.member, i.user.id, s.matches.getRow(id) ?? {}))) {
+    throw new ValidationError('You do not have permission to send this match.');
+  }
+  const row0 = s.matches.getRow(id);
+  if (!row0) throw new ValidationError('That match does not exist.');
+  if (!SENDABLE.includes(row0.status)) throw new ValidationError(`${matchCode(id)} is ${row0.status}. Finalize the match first, then send it.`);
+  const threadId = String(rawThread ?? '').match(/\d{17,20}/)?.[0];
+  if (!threadId) throw new ValidationError('That is not a thread ID. Turn on Developer Mode, right-click the thread and choose **Copy Thread ID**.');
+  const ch = await i.guild?.channels.fetch(threadId).catch(() => null);
+  if (!ch) throw new ValidationError('I could not find a thread with that ID in this server.');
+  if (!ch.isThread?.()) throw new ValidationError('That ID is a channel, not a thread. Right-click the **thread** and choose Copy Thread ID.');
+  const need = [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessagesInThreads];
+  if (!ch.permissionsFor(i.member)?.has(need)) throw new ValidationError('You cannot send messages in that thread yourself, so I will not post there for you.');
+  if (!ch.permissionsFor(i.guild.members.me)?.has([...need, PermissionFlagsBits.EmbedLinks])) throw new ValidationError(`I am missing permission to post embeds in <#${ch.id}>. Give me View Channel, Send Messages in Threads and Embed Links there.`);
+  if (ch.archived) await ch.setArchived(false, 'Sending the full match').catch(() => {}); // posting in an archived thread needs it reopened first
+
+  const embeds = fullMatchEmbeds(ctx, id);
+  const content = `📤 Full match **${matchCode(id)}** (with loadouts and equipment) - sent by <@${i.user.id}>`;
+  let first;
+  try {
+    first = await ch.send({ content, embeds, allowedMentions: noMentions });
+  } catch (err) {
+    // Discord caps the combined size of the embeds in one message - fall back to one message per embed.
+    getLogger().warn({ err, matchId: id }, 'Full match too large for one message, splitting');
+    first = await ch.send({ content, embeds: [embeds[0]], allowedMentions: noMentions });
+    for (const e of embeds.slice(1)) await ch.send({ embeds: [e], allowedMentions: noMentions });
+  }
+  s.audit?.log({ id: i.user.id, tag: i.user.tag ?? i.user.username }, { category: 'MATCH', action: 'SEND_FULL_MATCH', target: matchCode(id), details: { targetLabel: 'Match', channelId: ch.id } });
+  return first;
+}
+
+function sendFullModal(id) {
+  const t = new TextInputBuilder().setCustomId('channel').setLabel('Thread ID').setStyle(TextInputStyle.Short).setRequired(true).setMinLength(17).setMaxLength(30).setPlaceholder('Right-click the thread > Copy Thread ID');
+  return new ModalBuilder().setCustomId(`mt:sendfullmodal:${id}`).setTitle('Send full match to a thread').addComponents(row(t));
 }
 
 /** Finalize a draft and announce it. Returns the panel payload for the finalized match. */
@@ -244,6 +296,12 @@ async function handle(ctx, i, parts) {
       return sendExport(ctx, i, id);
     case 'copy':
       return sendCopy(ctx, i, id);
+    case 'sendfull':
+      return i.showModal(sendFullModal(id));
+    case 'sendfullmodal': {
+      const msg = await sendFullMatch(ctx, i, id, i.fields.getTextInputValue('channel'));
+      return reply(i, eph({ content: `✅ Sent the full match **${matchCode(id)}** to <#${msg.channelId}>: ${msg.url}`, allowedMentions: noMentions }));
+    }
     case 'open':
       return updateOrReply(i, panel());
     case 'edit': {
@@ -306,4 +364,4 @@ async function handle(ctx, i, parts) {
   }
 }
 
-module.exports = { viewPayload, handle, postFinalized, refreshAnnouncement, finalizeAndPost, applySchedule, sendExport };
+module.exports = { viewPayload, handle, postFinalized, refreshAnnouncement, finalizeAndPost, applySchedule, sendExport, sendFullMatch, announceEmbeds, fullMatchEmbeds };

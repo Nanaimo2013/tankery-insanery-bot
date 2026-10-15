@@ -107,6 +107,11 @@ CREATE TABLE IF NOT EXISTS matches (
   eagle_players        INTEGER,                                             -- players fighting for Eagle Federation (NULL = not set)
   volunteers_mode      TEXT,                                                -- OFF | LIMITED | ALL (NULL = not specified, older matches)
   volunteers_max       INTEGER,                                             -- per-school cap when volunteers_mode = LIMITED
+  night_battles        INTEGER,                                             -- 1 = night battles, 0 = day only (NULL = not specified, older matches)
+  no_player_cap        INTEGER NOT NULL DEFAULT 0,                          -- 1 = any number of players may join; the tanks are the limit
+  banned_maps          TEXT NOT NULL DEFAULT '[]',                          -- JSON array of MTC map keys that must not be played
+  volunteer_blocked_schools TEXT NOT NULL DEFAULT '[]',                     -- JSON array of school ids that may not send volunteers
+  terms_notes          TEXT,                                                -- free-text terms / notes for the match
   scheduled_at         INTEGER,                                             -- unix seconds (UTC); Discord renders it per viewer
   timezone             TEXT,                                                -- zone the referee typed the time in (informational)
   hawk_wins            INTEGER NOT NULL DEFAULT 0 CHECK (hawk_wins >= 0),

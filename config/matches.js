@@ -36,7 +36,10 @@ const TIER_CHOICES = Object.freeze([
   { value: 'none', cap: null, label: 'No tier limit (all tiers)' },
 ]);
 
-/** Quick-pick "players per side" sizes in the wizard (5 = 5v5). "Custom" opens a modal for uneven sides. */
+/**
+ * Quick-pick "tanks per side" sizes in the wizard (5 = 5 tanks vs 5 tanks). "Custom" opens a modal for uneven sides.
+ * (Stored in the hawk_players / eagle_players columns - the names are kept so existing databases keep working.)
+ */
 const PLAYER_PRESETS = Object.freeze([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 15, 20]);
 
 /**
@@ -55,12 +58,16 @@ function volunteerLabel(mode, max) {
   return 'Not allowed';
 }
 
-function playersLabel(hawk, eagle) {
+/** "5 vs 5" - tanks (not players) per side. */
+function tanksLabel(hawk, eagle) {
   if (hawk == null || eagle == null) return 'Not set';
   return `${hawk} vs ${eagle}`;
 }
 
+/** Longest "terms & notes" text a match can carry (fits a Discord modal paragraph and an embed field). */
+const NOTES_MAX = 1000;
+
 module.exports = {
   STATUS, STATUS_EMOJI, STATUS_LABEL, SIDES, SIDE_CODES, FORMAT_PRESETS, MAX_TIER, TIER_CHOICES,
-  PLAYER_PRESETS, VOLUNTEER_MODES, VOLUNTEER_PRESETS, volunteerLabel, playersLabel,
+  PLAYER_PRESETS, VOLUNTEER_MODES, VOLUNTEER_PRESETS, volunteerLabel, tanksLabel, NOTES_MAX,
 };

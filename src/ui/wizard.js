@@ -12,7 +12,8 @@ const {
 const { ValidationError, parseQuantity } = require('../utils/validators');
 const { truncate, chunkLines, matchCode } = require('../utils/formatters');
 const { parseSchedule, discordWhen } = require('../utils/time');
-const { FORMAT_PRESETS, SIDES, TIER_CHOICES, PLAYER_PRESETS, VOLUNTEER_MODES, VOLUNTEER_PRESETS, volunteerLabel, playersLabel } = require('../../config/matches');
+const { FORMAT_PRESETS, SIDES, TIER_CHOICES, PLAYER_PRESETS, VOLUNTEER_MODES, VOLUNTEER_PRESETS, volunteerLabel, tanksLabel, NOTES_MAX } = require('../../config/matches');
+const { MTC_MAPS, isMapKey, mapName } = require('../../config/maps');
 const { schoolEmoji, schoolEmojiObj } = require('../../config/emojis');
 const { eph, actorOf, updateOrReply, jsonFile, reply } = require('./common');
 const { MatchService } = require('../services/MatchService');
@@ -21,7 +22,8 @@ const STEP_TITLE = {
   format: 'Match format',
   hawk: 'Hawk Republic school(s)',
   eagle: 'Eagle Federation school(s)',
-  rules: 'Rules: tier, players, volunteers & time',
+  rules: 'Rules: tier, tanks, volunteers & time',
+  restrictions: 'Maps, volunteers & notes',
   tanks: 'Select tanks',
   equipment: 'Equipment',
   review: 'Review',
@@ -37,7 +39,7 @@ const sweep = setInterval(() => {
 sweep.unref?.();
 
 /** Steps for this draft: the tank picker is skipped when every school brings its full loadout. */
-const stepsOf = (state) => ['format', 'hawk', 'eagle', 'rules', ...(state.draft.fullLoadout ? [] : ['tanks']), 'equipment', 'review'];
+const stepsOf = (state) => ['format', 'hawk', 'eagle', 'rules', 'restrictions', ...(state.draft.fullLoadout ? [] : ['tanks']), 'equipment', 'review'];
 
 function createSession(userId, state) {
   const id = crypto.randomBytes(4).toString('hex');
@@ -160,20 +162,22 @@ function render(ctx, sid, state) {
   }
 
   if (state.step === 'rules') {
-    head.setDescription('Set what the schools may bring, how many players fight, whether volunteers are allowed and when the match is played.');
+    head.setDescription('Set what the schools may bring, how many tanks fight, night battles, volunteers and when the match is played.');
     head.addFields(
       { name: '🎚️ Tier limit', value: `**${tierLabel(d.tierCap)}**\nVehicles above this tier cannot be brought.`, inline: true },
       { name: '📦 Loadouts', value: d.fullLoadout ? '**Full loadouts** - every school brings everything it owns (within the tier limit).' : '**Chosen vehicles** - you pick the tanks for each school.', inline: true },
-      { name: '👥 Players per side', value: `**${playersLabel(d.hawkPlayers, d.eaglePlayers)}**\n${d.hawkPlayers == null ? '_Pick how many people fight (e.g. 5 vs 5)._' : 'People fighting in total, not schools.'}`, inline: true },
+      { name: '🚜 Tanks per side', value: `**${tanksLabel(d.hawkPlayers, d.eaglePlayers)}**\n${d.hawkPlayers == null ? '_Pick how many tanks fight (e.g. 5 vs 5)._' : 'Tanks fighting per side, not schools.'}`, inline: true },
+      { name: '👥 Player cap', value: d.noPlayerCap ? '**No player cap**\nAnyone can join - the tanks are the limit.' : '**Capped by tanks**\nOne player per tank.', inline: true },
+      { name: '🌙 Night battles', value: d.nightBattles ? '**Yes**' : '**No**', inline: true },
       { name: '🙋 Volunteers', value: `**${volunteerLabel(d.volunteersMode, d.volunteersMax)}**\nExtra volunteer players on top of the normal ones.`, inline: true },
       { name: '🕒 Date & time', value: d.scheduledAt ? `${discordWhen(d.scheduledAt)}\n_Entered as ${d.timezone ?? 'UTC'}; everyone sees it in their own timezone._` : '_Not set yet (optional)._' },
     );
     const opts = TIER_CHOICES.map((t) => ({ label: t.label, value: t.value, default: t.cap === d.tierCap }));
     out.components.push(row(new StringSelectMenuBuilder().setCustomId(`wz:${sid}:tier`).setPlaceholder('Tier limit').addOptions(opts)));
     const maxPlayers = ctx.config.matches.maxPlayers;
-    const popts = PLAYER_PRESETS.filter((n) => n <= maxPlayers).map((n) => ({ label: `${n} vs ${n} players`, value: String(n), default: d.hawkPlayers === n && d.eaglePlayers === n }));
+    const popts = PLAYER_PRESETS.filter((n) => n <= maxPlayers).map((n) => ({ label: `${n} vs ${n} tanks`, value: String(n), default: d.hawkPlayers === n && d.eaglePlayers === n }));
     popts.push({ label: 'Custom…', value: 'custom', description: `Uneven sides or a bigger match (up to ${maxPlayers} per side)` });
-    out.components.push(row(new StringSelectMenuBuilder().setCustomId(`wz:${sid}:players`).setPlaceholder(`Players per side: ${playersLabel(d.hawkPlayers, d.eaglePlayers)}`).addOptions(popts)));
+    out.components.push(row(new StringSelectMenuBuilder().setCustomId(`wz:${sid}:players`).setPlaceholder(`Tanks per side: ${tanksLabel(d.hawkPlayers, d.eaglePlayers)}`).addOptions(popts)));
     const vcur = volunteerValue(d);
     const vopts = [
       { label: 'Volunteers not allowed', value: 'off' },
@@ -185,10 +189,54 @@ function render(ctx, sid, state) {
     out.components.push(
       row(
         btn(sid, 'full', d.fullLoadout ? '📦 Full loadouts: ON' : '📦 Full loadouts: OFF', d.fullLoadout ? ButtonStyle.Success : ButtonStyle.Secondary),
-        btn(sid, 'sched', '📅 Set date & time', ButtonStyle.Primary),
+        btn(sid, 'night', d.nightBattles ? '🌙 Night battles: YES' : '🌙 Night battles: NO', d.nightBattles ? ButtonStyle.Success : ButtonStyle.Secondary),
+        btn(sid, 'nocap', d.noPlayerCap ? '👥 No player cap: ON' : '👥 No player cap: OFF', d.noPlayerCap ? ButtonStyle.Success : ButtonStyle.Secondary),
+        btn(sid, 'sched', '📅 Set time', ButtonStyle.Primary),
         btn(sid, 'unsched', '🗑 Clear time', ButtonStyle.Secondary, !d.scheduledAt),
       ),
     );
+    out.components.push(nav(sid, state, [continueBtn(sid, state)]));
+    return out;
+  }
+
+  if (state.step === 'restrictions') {
+    const allowed = d.volunteersMode && d.volunteersMode !== VOLUNTEER_MODES.OFF;
+    const schoolIds = s.schools.list({ includeDisabled: false }).map((x) => x.id); // every school can be picked, not only the ones playing
+    const pages = Math.max(1, Math.ceil(schoolIds.length / PAGE));
+    state.page = Math.min(state.page ?? 0, pages - 1);
+    const slice = schoolIds.slice(state.page * PAGE, state.page * PAGE + PAGE);
+    const blocked = s.matches.cleanBlocked(d);
+    head.setDescription('Pick the MTC maps that must **not** be played, which schools may **not** send volunteers, and add any extra terms for this match.');
+    head.addFields(
+      { name: '🗺️ Banned maps', value: d.bannedMaps?.length ? truncate(d.bannedMaps.map((k) => `• ${mapName(k)}`).join('\n'), 1000) : '_None - every map may be picked._', inline: true },
+      { name: '🚫 No volunteers from', value: !allowed ? '_Volunteers are not allowed in this match._' : blocked.length ? truncate(blocked.map((id) => `• ${schoolEmoji(s.schools.get(id))} ${s.schools.get(id)?.name ?? `#${id}`}`).join('\n'), 1000) : '_Nobody - every school may send volunteers._', inline: true },
+      { name: '📜 Terms & notes', value: d.notes?.trim() ? truncate(d.notes, 1000) : '_None._' },
+    );
+    out.components.push(
+      row(
+        new StringSelectMenuBuilder()
+          .setCustomId(`wz:${sid}:maps`)
+          .setPlaceholder(d.bannedMaps?.length ? `Banned maps (${d.bannedMaps.length} selected)` : 'Maps that must NOT be picked')
+          .setMinValues(0)
+          .setMaxValues(MTC_MAPS.length)
+          .addOptions(MTC_MAPS.map((m) => ({ label: m.name, value: m.key, description: truncate(m.description, 100), default: (d.bannedMaps ?? []).includes(m.key) }))),
+      ),
+    );
+    if (allowed && slice.length) {
+      out.components.push(
+        row(
+          new StringSelectMenuBuilder()
+            .setCustomId(`wz:${sid}:volblock:${state.page}`)
+            .setPlaceholder('Schools that may NOT send volunteers')
+            .setMinValues(0)
+            .setMaxValues(slice.length)
+            .addOptions(slice.map((id) => { const sc = s.schools.get(id); return { label: truncate(sc?.name ?? `#${id}`, 100), emoji: schoolEmojiObj(sc), value: String(id), default: blocked.includes(id) }; })),
+        ),
+      );
+    }
+    const buttons = [btn(sid, 'notes', d.notes?.trim() ? '📝 Edit terms & notes' : '📝 Add terms & notes', ButtonStyle.Primary), btn(sid, 'clearnotes', '🗑 Clear notes', ButtonStyle.Secondary, !d.notes?.trim())];
+    if (allowed && pages > 1) buttons.push(btn(sid, `page:${state.page - 1}`, '◀ Schools', ButtonStyle.Secondary, state.page <= 0), btn(sid, `page:${state.page + 1}`, 'Schools ▶', ButtonStyle.Secondary, state.page >= pages - 1));
+    out.components.push(row(...buttons));
     out.components.push(nav(sid, state, [continueBtn(sid, state)]));
     return out;
   }
@@ -326,7 +374,8 @@ function render(ctx, sid, state) {
   );
   out.components.push(
     row(
-      btn(sid, 'editrules', '⚙️ Rules & players', ButtonStyle.Secondary),
+      btn(sid, 'editrules', '⚙️ Rules & tanks', ButtonStyle.Secondary),
+      btn(sid, 'editrestr', '🗺️ Maps & notes', ButtonStyle.Secondary),
       btn(sid, 'edittanks', '🚜 Edit loadouts', ButtonStyle.Secondary),
       btn(sid, 'editequip', '🧰 Edit equipment', ButtonStyle.Secondary),
     ),
@@ -457,8 +506,8 @@ async function handle(ctx, i, parts) {
         return i.showModal(
           new ModalBuilder()
             .setCustomId(`wz:${sid}:playersmodal`)
-            .setTitle('Players per side')
-            .addComponents(field('h', `Players for Hawk Republic (1–${max})`, d.hawkPlayers), field('e', `Players for Eagle Federation (1–${max})`, d.eaglePlayers)),
+            .setTitle('Tanks per side')
+            .addComponents(field('h', `Tanks for Hawk Republic (1–${max})`, d.hawkPlayers), field('e', `Tanks for Eagle Federation (1–${max})`, d.eaglePlayers)),
         );
       }
       const n = Number(v);
@@ -484,7 +533,7 @@ async function handle(ctx, i, parts) {
         if (d.volunteersMode === VOLUNTEER_MODES.LIMITED && d.volunteersMax) t.setValue(String(d.volunteersMax));
         return i.showModal(new ModalBuilder().setCustomId(`wz:${sid}:volmodal`).setTitle('Volunteer limit').addComponents(row(t)));
       }
-      if (v === 'off') Object.assign(d, { volunteersMode: VOLUNTEER_MODES.OFF, volunteersMax: null });
+      if (v === 'off') Object.assign(d, { volunteersMode: VOLUNTEER_MODES.OFF, volunteersMax: null, volunteerBlocked: [] });
       else if (v === 'all') Object.assign(d, { volunteersMode: VOLUNTEER_MODES.ALL, volunteersMax: null });
       else {
         const n = Number(v);
@@ -499,6 +548,42 @@ async function handle(ctx, i, parts) {
       Object.assign(d, { volunteersMode: VOLUNTEER_MODES.LIMITED, volunteersMax: n });
       return done();
     }
+    case 'night':
+      d.nightBattles = !d.nightBattles;
+      return done();
+    case 'nocap':
+      d.noPlayerCap = !d.noPlayerCap;
+      return done();
+    case 'maps': {
+      const keys = i.values.filter(isMapKey);
+      s.matches.validateMaps(keys);
+      d.bannedMaps = MTC_MAPS.map((m) => m.key).filter((k) => keys.includes(k));
+      return done();
+    }
+    case 'volblock': {
+      const page = Number(args[0]) || 0;
+      const onPage = new Set(s.schools.list({ includeDisabled: false }).map((x) => x.id).slice(page * PAGE, page * PAGE + PAGE));
+      d.volunteerBlocked = [...s.matches.cleanBlocked(d).filter((id) => !onPage.has(id)), ...ids().filter((id) => onPage.has(id))];
+      return done();
+    }
+    case 'notes': {
+      const t = new TextInputBuilder().setCustomId('text').setLabel('Terms & notes for this match').setStyle(TextInputStyle.Paragraph).setMaxLength(NOTES_MAX).setRequired(false).setPlaceholder('e.g. Put terms and conditions here that are not selected by the match settings. Anything players must agree to.');
+      if (d.notes?.trim()) t.setValue(d.notes.slice(0, NOTES_MAX));
+      return i.showModal(new ModalBuilder().setCustomId(`wz:${sid}:notesmodal`).setTitle('Terms & notes').addComponents(row(t)));
+    }
+    case 'notesmodal': {
+      const text = i.fields.getTextInputValue('text').trim();
+      s.matches.validateNotes(text);
+      d.notes = text || null;
+      return done();
+    }
+    case 'clearnotes':
+      d.notes = null;
+      return done();
+    case 'editrestr':
+      state.returnTo = 'review';
+      go(state, 'restrictions');
+      return done();
     case 'editrules':
       state.returnTo = 'review';
       go(state, 'rules');

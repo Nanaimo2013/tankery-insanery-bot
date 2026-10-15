@@ -27,7 +27,7 @@ test('wizard: Hawk and Eagle extra equipment are edited at the same time', async
   await act('fmt', sel('1'));
   await wizard.handle(ctx, mk(sel(String(schools.bc.id))), ['wz', sid, 'sch', '0']); await act('next');
   await wizard.handle(ctx, mk(sel(String(schools.kuro.id))), ['wz', sid, 'sch', '0']); await act('next');
-  await act('full'); await act('next'); // rules -> equipment (full loadout skips tanks)
+  await act('full'); await act('next'); await act('next'); // rules -> maps/notes -> equipment (full loadout skips tanks)
   assert.equal(st.step, 'equipment');
   assert.deepEqual(ids(), ['eqall', 'eqh', 'eqe', 'eqreset'.replace('eqreset', 'next')].map((x, n) => (n === 3 ? last.components[3].toJSON().components[0].custom_id.split(':')[2] : x)));
   assert.equal(last.components.length, 4);
@@ -61,7 +61,7 @@ test('wizard: Hawk and Eagle extra equipment are edited at the same time', async
   await wizard.handle(ctx, mk({ fields: { getTextInputValue: (k) => (k === 'h' ? '2' : '1') } }), ['wz', sid, 'custom']);
   await wizard.handle(ctx, mk(sel(String(schools.bc.id), String(schools.saun.id))), ['wz', sid, 'sch', '0']); await act('next');
   await wizard.handle(ctx, mk(sel(String(schools.kuro.id))), ['wz', sid, 'sch', '0']); await act('next');
-  await act('full'); await act('next');
+  await act('full'); await act('next'); await act('next');
   assert.equal(st.step, 'equipment');
   assert.equal(last.components.length, 5);
   assert.ok(ids().includes('eqhnext'.length ? ids()[3] : ''));

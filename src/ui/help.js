@@ -74,10 +74,10 @@ const PAGES = [
         fields.push(field('🎖️ TI Referee - run your first match', [
           '1️⃣ `/match create` - the wizard walks you through everything',
           '2️⃣ Choose the format, then the Hawk and Eagle schools',
-          '3️⃣ Set the tier limit, players per side (e.g. 5v5), volunteers, full loadout and time, then pick vehicles and equipment',
+          '3️⃣ Set the tier limit, tanks per side (e.g. 5 vs 5), night battles, volunteers, banned maps, notes, full loadout and time, then pick vehicles and equipment',
           '4️⃣ Review, then **✅ Finalize** - the match is announced publicly',
           '5️⃣ When it is time: **🔥 Start**, record round wins, then **🏁 Finish**',
-          '6️⃣ **📥 Export JSON** gives you the MTC loadout file',
+          '6️⃣ **📥 Export JSON** gives you the MTC loadout file; **📤 Send full match** posts the match with loadouts and equipment in a thread',
           '_Shortcut: `/match panel` opens your referee panel with all of this as buttons._',
         ].join('\n')));
       }
@@ -140,13 +140,14 @@ const PAGES = [
           '**1️⃣ Format** - 1v1 up to 5v5, or **Custom** for uneven sides (e.g. 2 vs 3)',
           `**2️⃣ ${SIDES.H.name}** schools`,
           `**3️⃣ ${SIDES.E.name}** schools`,
-          '**4️⃣ Rules** - tier limit, **players per side** (5v5...), **volunteers** (off / max per school / all), **full loadout** on/off, date & time',
-          '**5️⃣ Tanks** - pick vehicles and amounts _(skipped when full loadout is on)_',
-          '**6️⃣ Equipment** - basics for all teams + extra gear per school',
-          '**7️⃣ Review** - check everything, then **✅ Finalize**',
+          '**4️⃣ Rules** - tier limit, **tanks per side** (5 vs 5 tanks...), **night battles** yes/no, **no player cap** (anyone can join, the tanks are the limit), **volunteers** (off / max per school / all), **full loadout** on/off, date & time',
+          '**5️⃣ Maps, volunteers & notes** - **banned maps**, schools that **may not send volunteers**, and extra **terms & notes**',
+          '**6️⃣ Tanks** - pick vehicles and amounts _(skipped when full loadout is on)_',
+          '**7️⃣ Equipment** - basics for all teams + extra gear per school',
+          '**8️⃣ Review** - check everything, then **✅ Finalize**',
         ].join('\n')),
-        field('✅ What Finalize does', '• Checks the match one last time and freezes it (status 🟢 **Ready**)\n• Posts the public announcement in the match channel\n• Posts the MTC loadout JSON in the loadout channel (if one is configured)'),
-        field('💡 Tips', '• Use ⬅ **Back** at any time - nothing is lost\n• On the review screen use **⚙️ Rules & players**, **🚜 Edit loadouts** or **🧰 Edit equipment** to change something without starting over\n• The vehicle list shows how many each school owns and your current selection\n• Red warnings under the review tell you exactly what is missing'),
+        field('✅ What Finalize does', '• Checks the match one last time and freezes it (status 🟢 **Ready**)\n• Posts the public announcement in the match channel (match info only - no loadouts or equipment)\n• Posts the MTC loadout JSON in the loadout channel (if one is configured)'),
+        field('💡 Tips', '• Use ⬅ **Back** at any time - nothing is lost\n• On the review screen use **⚙️ Rules & tanks**, **🗺️ Maps & notes**, **🚜 Edit loadouts** or **🧰 Edit equipment** to change something without starting over\n• The vehicle list shows how many each school owns and your current selection\n• Red warnings under the review tell you exactly what is missing'),
       ],
     }),
   },
@@ -181,6 +182,7 @@ const PAGES = [
         field('How to get it', cmds([
           ['/match export <match>', 'sends the file'],
           ['📥 Export JSON / 📋 Copy JSON', 'buttons in the match panel (copy posts it as text)'],
+          ['📤 Send full match', 'button in the match panel - enter a thread ID and the full match (loadouts + equipment) is posted in that thread'],
         ])),
         field('What is inside', [
           `• **${SIDES.E.name}** and **${SIDES.H.name}** sections - each team only gets *its own* schools' vehicles and gear`,

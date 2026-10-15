@@ -32,7 +32,7 @@ test('wizard: players, volunteers and editing loadouts/equipment from the review
   assert.equal(st.step, 'rules');
   let out = last;
   const fields = out.embeds[0].toJSON().fields.map((f) => f.name);
-  assert.ok(fields.includes('👥 Players per side') && fields.includes('🙋 Volunteers'), fields.join());
+  assert.ok(fields.includes('🚜 Tanks per side') && fields.includes('🙋 Volunteers') && fields.includes('🌙 Night battles'), fields.join());
   await act('players', sel('5'));
   assert.deepEqual([st.draft.hawkPlayers, st.draft.eaglePlayers], [5, 5]);
   await act('vol', sel('1'));
@@ -49,7 +49,9 @@ test('wizard: players, volunteers and editing loadouts/equipment from the review
   await act('volmodal', fields2({ n: '2' })); assert.deepEqual([st.draft.volunteersMode, st.draft.volunteersMax], ['LIMITED', 2]);
   await act('players', sel('5'));
   await act('full'); assert.equal(st.draft.fullLoadout, true);
-  await act('next'); // rules -> equipment (tanks skipped by full loadout)
+  await act('next'); // rules -> maps, volunteers & notes
+  assert.equal(st.step, 'restrictions');
+  await act('next'); // -> equipment (tanks skipped by full loadout)
   assert.equal(st.step, 'equipment');
   await act('next'); assert.equal(st.step, 'review');
   const before = JSON.stringify(st.draft.vehicles);
@@ -69,5 +71,5 @@ test('wizard: players, volunteers and editing loadouts/equipment from the review
   const v = s.matches.validate(st.draft, { member: referee });
   assert.deepEqual(v.errors, []);
   const text = last.embeds[0].toJSON().description;
-  assert.match(text, /5 vs 5 fighting/); assert.match(text, /Up to 2 per school/);
+  assert.match(text, /5 vs 5 tanks fighting/); assert.match(text, /Up to 2 per school/);
 });

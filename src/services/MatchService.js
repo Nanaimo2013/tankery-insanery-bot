@@ -5,7 +5,8 @@
  */
 'use strict';
 
-const { STATUS, SIDES, VOLUNTEER_MODES } = require('../../config/matches');
+const { STATUS, SIDES, VOLUNTEER_MODES, NOTES_MAX } = require('../../config/matches');
+const { isMapKey, cleanMapKeys } = require('../../config/maps');
 const { withEmoji } = require('../../config/emojis');
 const { ValidationError } = require('../utils/validators');
 const { matchCode, formatLabel } = require('../utils/formatters');
@@ -19,12 +20,27 @@ class MatchValidationError extends ValidationError {
 
 const MAX_ROUNDS = 99;
 
+function parseJson(text, fallback) {
+  try {
+    const v = JSON.parse(text);
+    return Array.isArray(v) ? v : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
 /**
  * Draft shape used by the wizard and persistence:
  * { id?, refereeId, hawkCount, eagleCount, hawk:[schoolId], eagle:[schoolId],
  *   tierCap: number|null, fullLoadout: boolean, scheduledAt: number|null, timezone: string|null,
- *   hawkPlayers: number|null, eaglePlayers: number|null,   // players fighting per side (5 = 5v5), independent of the school count
+ *   hawkPlayers: number|null, eaglePlayers: number|null,   // TANKS fighting per side (5 = 5 tanks vs 5 tanks), independent of the school count
+ *                                                          // (property/column names kept from v1.1 so existing data keeps working)
+ *   noPlayerCap: boolean,                                  // any number of players may join - the tanks are the limit
+ *   nightBattles: boolean|null,                            // null = not specified (matches made before night battles existed)
+ *   bannedMaps: string[],                                  // MTC map keys that must not be picked (config/maps.js)
  *   volunteersMode: 'OFF'|'LIMITED'|'ALL'|null, volunteersMax: number|null,  // volunteers per school when LIMITED
+ *   volunteerBlocked: number[],                            // ids of ANY schools that may NOT send volunteers (only used when volunteers are allowed)
+ *   notes: string|null,                                    // free-text terms / notes
  *   vehicles: { H0: { [tankId]: qty }, E0: {...} },
  *   equipment: [equipmentId]            // overall ("the basics") - given to every team
  *   teamEquipment: { H0: [equipmentId] } // extra equipment for one team
@@ -52,17 +68,43 @@ class MatchService {
   newDraft(refereeId, hawkCount = 1, eagleCount = 1) {
     return {
       refereeId, hawkCount, eagleCount, hawk: [], eagle: [], tierCap: null, fullLoadout: false,
-      hawkPlayers: null, eaglePlayers: null, volunteersMode: VOLUNTEER_MODES.OFF, volunteersMax: null,
+      hawkPlayers: null, eaglePlayers: null, noPlayerCap: false, nightBattles: false, bannedMaps: [], notes: null,
+      volunteersMode: VOLUNTEER_MODES.OFF, volunteersMax: null, volunteerBlocked: [],
       scheduledAt: null, timezone: null, vehicles: {}, equipment: this.settings.getBaseEquipmentIds(), teamEquipment: {},
     };
   }
 
-  /** Players per side (the "5" in 5v5). Both sides must be whole numbers from 1 up to MAX_PLAYERS_PER_SIDE. */
+  /** Tanks per side (the "5" in 5 tanks vs 5 tanks). Both sides must be whole numbers from 1 up to MAX_PLAYERS_PER_SIDE. */
   validatePlayers(h, e) {
     const max = this.config.matches.maxPlayers;
     for (const [label, n] of [['Hawk Republic', h], ['Eagle Federation', e]]) {
-      if (!Number.isInteger(n) || n < 1 || n > max) throw new ValidationError(`${label} must have between 1 and ${max} player(s).`);
+      if (!Number.isInteger(n) || n < 1 || n > max) throw new ValidationError(`${label} must have between 1 and ${max} tank(s).`);
     }
+  }
+
+  /** Banned maps must be MTC maps from the catalogue. */
+  validateMaps(keys) {
+    const bad = (keys ?? []).filter((k) => !isMapKey(k));
+    if (bad.length) throw new ValidationError(`Unknown map: ${bad.join(', ')}.`);
+  }
+
+  validateNotes(text) {
+    if (text != null && String(text).length > NOTES_MAX) throw new ValidationError(`Terms & notes can be at most ${NOTES_MAX} characters (yours is ${String(text).length}).`);
+  }
+
+  /** Vehicles brought per side: { H: n, E: n } (counts every vehicle, not vehicle types). */
+  tankTotals(draft) {
+    const totals = { H: 0, E: 0 };
+    for (const key of MatchService.teamKeys(draft)) {
+      for (const q of Object.values(draft.vehicles?.[key] ?? {})) if (q > 0) totals[key[0]] += q;
+    }
+    return totals;
+  }
+
+  /** Schools that may not send volunteers: any school can be picked (not only the ones playing), and only when volunteers are allowed. */
+  cleanBlocked(draft) {
+    if ((draft.volunteersMode ?? VOLUNTEER_MODES.OFF) === VOLUNTEER_MODES.OFF) return [];
+    return [...new Set(draft.volunteerBlocked ?? [])].filter((id) => this.schools.get(id));
   }
 
   /** Volunteer rule: OFF (not allowed), LIMITED (max per school) or ALL (no limit). */
@@ -142,15 +184,25 @@ class MatchService {
     }
     const hp = draft.hawkPlayers ?? null;
     const ep = draft.eaglePlayers ?? null;
-    if (hp === null && ep === null) warnings.push('Players per side is not set - the announcement will say "Not set". Use the rules step to pick e.g. 5 vs 5.');
-    else {
+    if (hp === null && ep === null) {
+      if (!draft.noPlayerCap) warnings.push('Tanks per side is not set - the announcement will not say how many tanks fight. Use the rules step to pick e.g. 5 vs 5.');
+    } else {
       try {
         this.validatePlayers(hp, ep);
       } catch (e) {
         errors.push(e.message);
       }
-      if (Number.isInteger(hp) && hp < draft.hawk.length) warnings.push(`Hawk Republic has ${draft.hawk.length} schools but only ${hp} player(s).`);
-      if (Number.isInteger(ep) && ep < draft.eagle.length) warnings.push(`Eagle Federation has ${draft.eagle.length} schools but only ${ep} player(s).`);
+      if (Number.isInteger(hp) && hp < draft.hawk.length) warnings.push(`Hawk Republic has ${draft.hawk.length} schools but only ${hp} tank(s).`);
+      if (Number.isInteger(ep) && ep < draft.eagle.length) warnings.push(`Eagle Federation has ${draft.eagle.length} schools but only ${ep} tank(s).`);
+      const totals = this.tankTotals(draft);
+      if (Number.isInteger(hp) && totals.H > 0 && totals.H < hp) warnings.push(`Hawk Republic brings only ${totals.H} vehicle(s) but the match is set to ${hp} tanks per side.`);
+      if (Number.isInteger(ep) && totals.E > 0 && totals.E < ep) warnings.push(`Eagle Federation brings only ${totals.E} vehicle(s) but the match is set to ${ep} tanks per side.`);
+    }
+    try {
+      this.validateMaps(draft.bannedMaps);
+      this.validateNotes(draft.notes);
+    } catch (e) {
+      errors.push(e.message);
     }
     try {
       this.validateVolunteers(draft.volunteersMode ?? VOLUNTEER_MODES.OFF, draft.volunteersMax ?? null);
@@ -268,6 +320,12 @@ class MatchService {
       eaglePlayers: draft.eaglePlayers ?? null,
       volunteersMode: draft.volunteersMode ?? null,
       volunteersMax: draft.volunteersMax ?? null,
+      volunteerBlocked: this.cleanBlocked(draft).map((id) => this.schools.get(id)).filter(Boolean),
+      noPlayerCap: Boolean(draft.noPlayerCap),
+      nightBattles: draft.nightBattles ?? null,
+      bannedMaps: cleanMapKeys(draft.bannedMaps),
+      notes: draft.notes?.trim() ? draft.notes.trim() : null,
+      tankTotals: this.tankTotals(draft),
       scheduledAt: draft.scheduledAt ?? null,
       timezone: draft.timezone ?? null,
       hawkWins: draft.hawkWins ?? 0,
@@ -336,6 +394,8 @@ class MatchService {
       tierCap: row.tier_cap, fullLoadout: Boolean(row.full_loadout),
       hawkPlayers: row.hawk_players ?? null, eaglePlayers: row.eagle_players ?? null,
       volunteersMode: row.volunteers_mode ?? null, volunteersMax: row.volunteers_max ?? null,
+      noPlayerCap: Boolean(row.no_player_cap), nightBattles: row.night_battles == null ? null : Boolean(row.night_battles),
+      bannedMaps: parseJson(row.banned_maps, []), volunteerBlocked: parseJson(row.volunteer_blocked_schools, []).map(Number), notes: row.terms_notes ?? null,
       scheduledAt: row.scheduled_at, timezone: row.timezone,
       hawkWins: row.hawk_wins, eagleWins: row.eagle_wins, winner: row.winner,
       announceChannelId: row.announce_channel_id, announceMessageId: row.announce_message_id,
@@ -363,6 +423,8 @@ class MatchService {
     this.validateTeamCounts(draft.hawkCount, draft.eagleCount);
     if ((draft.hawkPlayers ?? null) !== null || (draft.eaglePlayers ?? null) !== null) this.validatePlayers(draft.hawkPlayers ?? null, draft.eaglePlayers ?? null);
     this.validateVolunteers(draft.volunteersMode ?? VOLUNTEER_MODES.OFF, draft.volunteersMax ?? null);
+    this.validateMaps(draft.bannedMaps);
+    this.validateNotes(draft.notes);
     if (draft.id) {
       const row = this.getRow(draft.id);
       if (!row) throw new ValidationError('That match no longer exists.');
@@ -377,15 +439,17 @@ class MatchService {
       const fields = [
         draft.hawkCount, draft.eagleCount, draft.tierCap ?? null, draft.fullLoadout ? 1 : 0, draft.scheduledAt ?? null, draft.timezone ?? null,
         draft.hawkPlayers ?? null, draft.eaglePlayers ?? null, vMode, vMode === VOLUNTEER_MODES.LIMITED ? draft.volunteersMax : null,
+        draft.nightBattles == null ? null : draft.nightBattles ? 1 : 0, draft.noPlayerCap ? 1 : 0,
+        JSON.stringify(cleanMapKeys(draft.bannedMaps)), JSON.stringify(this.cleanBlocked(draft)), draft.notes?.trim() ? draft.notes.trim() : null,
       ];
       if (id) {
         this.db
-          .prepare("UPDATE matches SET hawk_count=?, eagle_count=?, tier_cap=?, full_loadout=?, scheduled_at=?, timezone=?, hawk_players=?, eagle_players=?, volunteers_mode=?, volunteers_max=?, updated_at=datetime('now') WHERE id=?")
+          .prepare("UPDATE matches SET hawk_count=?, eagle_count=?, tier_cap=?, full_loadout=?, scheduled_at=?, timezone=?, hawk_players=?, eagle_players=?, volunteers_mode=?, volunteers_max=?, night_battles=?, no_player_cap=?, banned_maps=?, volunteer_blocked_schools=?, terms_notes=?, updated_at=datetime('now') WHERE id=?")
           .run(...fields, id);
         for (const t of ['match_vehicles', 'match_equipment', 'match_teams']) this.db.prepare(`DELETE FROM ${t} WHERE match_id = ?`).run(id);
       } else {
         id = this.db
-          .prepare('INSERT INTO matches (status, referee_id, hawk_count, eagle_count, tier_cap, full_loadout, scheduled_at, timezone, hawk_players, eagle_players, volunteers_mode, volunteers_max) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)')
+          .prepare('INSERT INTO matches (status, referee_id, hawk_count, eagle_count, tier_cap, full_loadout, scheduled_at, timezone, hawk_players, eagle_players, volunteers_mode, volunteers_max, night_battles, no_player_cap, banned_maps, volunteer_blocked_schools, terms_notes) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
           .run(STATUS.DRAFT, draft.refereeId, ...fields).lastInsertRowid;
       }
       const insTeam = this.db.prepare('INSERT INTO match_teams (match_id, side, slot, school_id) VALUES (?,?,?,?)');

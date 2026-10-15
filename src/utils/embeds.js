@@ -6,7 +6,8 @@
 'use strict';
 
 const { EmbedBuilder } = require('discord.js');
-const { STATUS_EMOJI, STATUS_LABEL, SIDES, volunteerLabel, playersLabel } = require('../../config/matches');
+const { STATUS_EMOJI, STATUS_LABEL, SIDES, volunteerLabel, tanksLabel } = require('../../config/matches');
+const { mapName } = require('../../config/maps');
 const { truncate, chunkLines, formatLabel, timestamp } = require('./formatters');
 const { discordWhen } = require('./time');
 const { schoolEmoji, schoolEmojiUrl, withEmoji } = require('../../config/emojis');
@@ -30,11 +31,18 @@ function createEmbeds(config) {
 
     /**
      * @param hydrated result of MatchService.hydrate()
-     * @param {{title?:string, refereeLabel?:string, warnings?:string[], result?:{text:string, score:string}}} opts
+     * @param {{title?:string, refereeLabel?:string, warnings?:string[], result?:{text:string, score:string}, compact?:boolean}} opts
+     *        compact: match information only - no vehicles and no equipment (used for the public announcement)
      */
-    match(h, { title, refereeLabel, warnings = [], result = null } = {}) {
+    match(h, { title, refereeLabel, warnings = [], result = null, compact = false } = {}) {
       const side = (code) => h.teams.filter((t) => t.side === code);
       const names = (ts) => ts.map((t) => (t.school ? withEmoji(t.school) : '?')).join(' + ') || '-';
+      const tanksText = h.hawkPlayers != null && h.eaglePlayers != null
+        ? `${tanksLabel(h.hawkPlayers, h.eaglePlayers)} tanks fighting`
+        : h.noPlayerCap && h.tankTotals && (h.tankTotals.H || h.tankTotals.E) ? `${tanksLabel(h.tankTotals.H, h.tankTotals.E)} tanks fighting (from the loadouts)` : null;
+      const volunteerText = h.volunteersMode
+        ? `${volunteerLabel(h.volunteersMode, h.volunteersMax)}${h.volunteersMode !== 'OFF' && h.volunteerBlocked?.length ? `\n🚫 No volunteers from: ${h.volunteerBlocked.map((x) => withEmoji(x)).join(', ')}` : ''}`
+        : null;
       const head = base()
         .setTitle('🎖️ TANKERY INSANERY - MATCH')
         .setDescription(
@@ -42,8 +50,12 @@ function createEmbeds(config) {
             RULE,
             `⚔️ **MATCH**\n${truncate(title ?? `${names(side('H'))} (${SIDES.H.emoji} ${SIDES.H.name}) vs ${names(side('E'))} (${SIDES.E.emoji} ${SIDES.E.name})`, 600)}`,
             `📊 **FORMAT**\n${h.hawkCount} vs ${h.eagleCount}  •  ${h.tierCap ? `Tier ${h.tierCap} and below${h.tierCap === 1 ? ' (tier 1 only)' : ''}` : 'No tier limit'}  •  ${h.fullLoadout ? 'Full loadouts' : 'Chosen vehicles'}`,
-            ...(h.hawkPlayers != null && h.eaglePlayers != null ? [`👥 **PLAYERS**\n${playersLabel(h.hawkPlayers, h.eaglePlayers)} fighting`] : []),
-            ...(h.volunteersMode ? [`🙋 **VOLUNTEERS**\n${volunteerLabel(h.volunteersMode, h.volunteersMax)}`] : []),
+            ...(tanksText ? [`🚜 **TANKS**\n${tanksText}`] : []),
+            ...(h.noPlayerCap ? ['👥 **PLAYERS**\nNo player cap - anyone can join; the number of tanks decides who fights'] : []),
+            ...(h.nightBattles != null ? [`🌙 **NIGHT BATTLES**\n${h.nightBattles ? 'Yes' : 'No'}`] : []),
+            ...(volunteerText ? [`🙋 **VOLUNTEERS**\n${volunteerText}`] : []),
+            ...(h.bannedMaps?.length ? [`🗺️ **BANNED MAPS**\n${truncate(h.bannedMaps.map(mapName).join(', '), 600)}`] : []),
+            ...(h.notes ? [`📜 **TERMS & NOTES**\n${truncate(h.notes, 1000)}`] : []),
             `👤 **REFEREE**\n${refereeLabel ?? `<@${h.refereeId}>`}`,
             h.scheduledAt ? `🕒 **TIME** (shown in your own timezone)\n${discordWhen(h.scheduledAt)}` : '🕒 **TIME**\nNot scheduled yet',
             `📅 **STATUS**\n${STATUS_EMOJI[h.status] ?? ''} ${STATUS_LABEL[h.status] ?? h.status}${h.id ? `  •  \`${h.code}\`` : ''}`,
@@ -52,11 +64,12 @@ function createEmbeds(config) {
           ].join('\n\n'),
         );
       if (h.status === 'COMPLETED' && h.winner) head.setColor(h.winner === 'H' ? config.colors.hawk : h.winner === 'E' ? config.colors.eagle : config.colors.warning);
-      if (h.equipment.length) {
+      if (!compact && h.equipment.length) {
         const eq = [...new Set(h.equipment.map((x) => x.name))].map((n) => `• ${n}`);
         for (const [i, chunk] of chunkLines(eq, 1000).entries()) head.addFields({ name: i ? '🧰 EQUIPMENT - ALL TEAMS (cont.)' : '🧰 EQUIPMENT - ALL TEAMS', value: chunk });
       }
-      if (warnings.length) head.addFields({ name: '⚠️ NOTES', value: truncate(warnings.map((w) => `• ${w}`).join('\n'), 1000) });
+      if (warnings.length) head.addFields({ name: '⚠️ WARNINGS', value: truncate(warnings.map((w) => `• ${w}`).join('\n'), 1000) });
+      if (compact) return [head];
 
       const sideEmbed = (code, color) => {
         const info = SIDES[code];

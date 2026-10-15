@@ -43,7 +43,7 @@ A Discord bot for running Girls und Panzer inspired tank tournaments: schools wi
 ### ⚔️ Match Management
 - **Match Wizard** - `/match create` guides referees step by step
 - **Hawk vs Eagle** - Custom formats from 1v1 to uneven sides
-- **Live Announcement** - Posted at finalize, edited in place on every change
+- **Live Announcement** - Posted at finalize (match info only), edited in place on every change
 - **Round Wins** - Record scores, the winner is announced automatically
 
 </td>
@@ -194,10 +194,13 @@ npm start
 | 1️⃣ Format | 1v1 up to 5v5, or **Custom** for uneven sides |
 | 2️⃣ Hawk Republic | The school(s) playing for Hawk |
 | 3️⃣ Eagle Federation | The school(s) playing for Eagle |
-| 4️⃣ Rules | Tier limit, **players per side** (5v5, uneven, custom), **volunteers** (not allowed / max N per school / open to all), **full loadout** switch, date & time |
-| 5️⃣ Tanks | Vehicles and amounts _(skipped when full loadout is on)_ |
-| 6️⃣ Equipment | Basics for all teams + extra gear per school |
-| 7️⃣ Review | Check everything, then **✅ Finalize** |
+| 4️⃣ Rules | Tier limit, **tanks per side** (5 vs 5 tanks, uneven, custom), **night battles** yes/no, **no player cap** (anyone can join, the tanks are the limit), **volunteers** (not allowed / max N per school / open to all), **full loadout** switch, date & time |
+| 5️⃣ Maps, volunteers & notes | **Banned MTC maps**, schools that **may not send volunteers**, free-text **terms & notes** |
+| 6️⃣ Tanks | Vehicles and amounts _(skipped when full loadout is on)_ |
+| 7️⃣ Equipment | Basics for all teams + extra gear per school |
+| 8️⃣ Review | Check everything, then **✅ Finalize** |
+
+The public announcement shows the match information only (no vehicles or equipment). In the referee panel, **📤 Send full match** asks for a thread ID and posts the full match, with loadouts and equipment, there.
 
 ---
 
@@ -280,7 +283,7 @@ Every variable is validated at startup - missing or invalid values print a clear
 | `LOG_LEVEL` | `info` | `fatal` … `trace`, `silent` |
 | `MAX_MATCH_TEAMS` | `10` | Maximum teams in a match |
 | `MAX_SCHOOLS_PER_MATCH` | `20` | Maximum schools in a match |
-| `MAX_PLAYERS_PER_SIDE` | `50` | Maximum players per side you can set in the match wizard |
+| `MAX_PLAYERS_PER_SIDE` | `50` | Maximum tanks per side you can set in the match wizard |
 | `ALLOW_DUPLICATE_SCHOOLS` | `false` | Let a school play on both sides |
 | `ALLOW_PUBLIC_LOADOUT_VIEW` | `true` | Everyone can open school loadouts |
 | `ALLOW_REFEREE_EXPORT` | `true` | Referees can export MTC JSON |
