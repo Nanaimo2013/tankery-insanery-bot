@@ -14,6 +14,9 @@ const LEVELS = Object.freeze({ PUBLIC: 0, REFEREE: 1, ADMIN: 2 });
 const ACTIONS = Object.freeze({
   help: 'PUBLIC',
 
+  // Owner-only: the command itself checks config.owner.id, so the role gate is left open here.
+  bite: 'PUBLIC',
+
   'match.create': 'REFEREE',
   'match.panel': 'REFEREE',
   'match.view': 'REFEREE',
@@ -33,6 +36,8 @@ const ACTIONS = Object.freeze({
   'school.list': 'PUBLIC',
   'school.view': 'PUBLIC_LOADOUT',
   'school.tanks': 'PUBLIC_LOADOUT',
+  'school.stats': 'PUBLIC',
+  'school.sync': 'ADMIN',
   'school.add': 'ADMIN',
   'school.edit': 'ADMIN',
   'school.remove': 'ADMIN',
@@ -76,6 +81,7 @@ const ACTIONS = Object.freeze({
 const VIEWER_ACTIONS = Object.freeze(
   new Set([
     'help',
+    'bite', // owner-only; the command checks the owner ID itself
     'school.list',
     'school.view',
     'school.tanks',

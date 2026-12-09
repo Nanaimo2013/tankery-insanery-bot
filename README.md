@@ -14,7 +14,7 @@ A Discord bot for running Girls und Panzer inspired tank tournaments: schools wi
 [![Docker](https://img.shields.io/badge/Docker-Ready-2496ED.svg?style=for-the-badge)](https://www.docker.com/)
 [![Tests](https://img.shields.io/badge/tests-65%20passing-success.svg?style=for-the-badge)](#-development)
 [![License](https://img.shields.io/badge/license-Proprietary-red.svg?style=for-the-badge)](LICENSE)
-[![Version](https://img.shields.io/badge/VERSION-1.1.0-blue.svg?style=for-the-badge)](package.json)
+[![Version](https://img.shields.io/badge/VERSION-2.0.0-blue.svg?style=for-the-badge)](package.json)
 
 <br/>
 
@@ -508,3 +508,25 @@ Girls und Panzer and MTC are trademarks of their respective owners. This is an u
 Made with ❤️ by [Nan's Studio's](LICENSE)
 
 </div>
+
+## Google Sheet sync & `/school stats` (v1.2)
+
+The bot reads the **Market calculations** and **School calculations** tabs of the JSF spreadsheet once a day (`SHEET_SYNC_MINUTES`, default 1440) and again whenever the bot starts and caches the result in SQLite, so commands keep working if Google is down.
+
+- `/school stats <school> [public]` - match record, win rate, form and streaks, rounds won/lost, current balance, **total net worth** (cash + fleet + equipment + camouflage, priced from the sheet), net-worth rank, most valuable holdings, most-brought vehicles, most played opponent, market standing (rich tax, restock/betting bars) and upcoming matches.
+- `/school sync` (TI Admin) - refresh now; lists sheet vehicles/schools that could not be matched.
+- `/tank info` now shows the market, buy and sell price.
+
+Setup: share the sheet as "Anyone with the link - Viewer", then either set `GOOGLE_API_KEY` or `SHEET_SCHOOLS_GID`. Sheet vehicle names that differ from the bot's are mapped in `config/prices.js` (`TANK_ALIASES`, `SCHOOL_ALIASES`). Run `npm run deploy` once to register the new subcommands.
+
+## Free for all (v1.4)
+
+In the match wizard, choose **Free for all (1v1v1)** as the format. It is one school each for Hawk Republic, Eagle Federation and **Schwalbenheim Kingdom**, played on **Dustbowl II** only (no banned maps). Round wins are tracked for all three teams (`+1`/`−1` buttons, **Set score**, or `/match rounds` with the `schwalbenheim` option); the team with the most round wins takes the match and a tie for the most is a draw. The MTC loadout JSON gets a third team section named `Schwalbenheim Kingdom`. Existing databases are upgraded automatically on the first start (the two match tables are rebuilt once; nothing is lost). The team uses a plain 🟩 emoji until you set a custom one in `config/emojis.js`.
+
+## Round type, lending and soft lock (v1.5)
+
+A new wizard step (**Rounds, lending & soft lock**, also on the review screen as **Rounds & lending**) sets, per match:
+
+- **Round type** - *Elimination rounds + 1 flag round* (default), *Elimination rounds only* (wipe out the whole enemy team) or *Flag rounds only* (wipe out the whole enemy team **or** kill the flag tank). The announcement spells out the win conditions.
+- **Lending tanks** - allowed or not allowed; **not allowed** by default.
+- **Soft lock** - off by default. When on, a match set to e.g. 5 tanks per side may grow up to `SOFT_LOCK_MAX_TANKS` (default 8) per side; more than that is refused by the match checks.

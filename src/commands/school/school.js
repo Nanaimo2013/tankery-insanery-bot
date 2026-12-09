@@ -20,6 +20,12 @@ const data = new SlashCommandBuilder()
   .setDMPermission(false)
   .addSubcommand((s) => s.setName('list').setDescription('List all schools'))
   .addSubcommand((s) => addSchool(s.setName('view').setDescription('School overview')))
+  .addSubcommand((s) =>
+    addSchool(s.setName('stats').setDescription('Match record, rounds, balance and total net worth of a school')).addBooleanOption((o) =>
+      o.setName('public').setDescription('Post it in the channel for everyone (default: only you see it)'),
+    ),
+  )
+  .addSubcommand((s) => s.setName('sync').setDescription('Refresh prices and balances from the Google Sheet now (TI Admin)'))
   .addSubcommand((s) => addSchool(s.setName('tanks').setDescription('Vehicles (with quantities) owned by a school')))
   .addSubcommand((s) =>
     s
@@ -153,6 +159,27 @@ async function executeMain(ctx, i) {
     case 'view': {
       const school = schoolOpt(ctx, i);
       return reply(i, eph({ embeds: [ctx.embeds.school(s.loadouts.getLoadout(school.id))] }));
+    }
+    case 'stats': {
+      const school = schoolOpt(ctx, i);
+      await i.deferReply(i.options.getBoolean('public') ? {} : { flags: 64 });
+      await s.sheets.ensureFresh(); // never throws; falls back to the last saved prices
+      return reply(i, { embeds: [ctx.embeds.schoolStats(s.stats.schoolStats(school.id))] });
+    }
+    case 'sync': {
+      await i.deferReply({ flags: 64 });
+      const r = await s.sheets.sync({ actor });
+      const list = (a, n = 12) => (a.length ? `${a.slice(0, n).map((x) => `• ${x}`).join('\n')}${a.length > n ? `\n…and ${a.length - n} more` : ''}` : '');
+      const em = ctx.embeds.success(
+        `Prices and balances refreshed in ${(r.ms / 1000).toFixed(1)}s.\n\n` +
+          `🚜 **${r.tanksPriced}** vehicles priced\n🧰 **${r.equipmentPriced}** equipment prices\n🏫 **${r.schoolsMatched}** school balances`,
+        '🔄 Sheet synced',
+      );
+      if (r.tanksUnmatched.length) em.addFields({ name: `Sheet vehicles with no match in the bot (${r.tanksUnmatched.length})`, value: list(r.tanksUnmatched).slice(0, 1000) });
+      if (r.schoolsUnmatched.length) em.addFields({ name: 'Sheet schools with no match in the bot', value: list(r.schoolsUnmatched).slice(0, 1000) });
+      if (r.equipmentUnmatched.length) em.addFields({ name: 'Sheet equipment with no match in the bot', value: list(r.equipmentUnmatched).slice(0, 1000) });
+      if (r.catalogueWithoutPrice.length) em.addFields({ name: `Bot vehicles with no price (${r.catalogueWithoutPrice.length})`, value: list(r.catalogueWithoutPrice, 15).slice(0, 1000) });
+      return reply(i, { embeds: [em] });
     }
     case 'tanks': {
       const school = schoolOpt(ctx, i);

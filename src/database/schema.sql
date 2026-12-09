@@ -116,7 +116,14 @@ CREATE TABLE IF NOT EXISTS matches (
   timezone             TEXT,                                                -- zone the referee typed the time in (informational)
   hawk_wins            INTEGER NOT NULL DEFAULT 0 CHECK (hawk_wins >= 0),
   eagle_wins           INTEGER NOT NULL DEFAULT 0 CHECK (eagle_wins >= 0),
-  winner               TEXT CHECK (winner IS NULL OR winner IN ('H','E','DRAW')),
+  winner               TEXT CHECK (winner IS NULL OR winner IN ('H','E','S','DRAW')),
+  lending_allowed      INTEGER NOT NULL DEFAULT 0,                          -- may schools lend tanks to each other in this match? (default: no)
+  round_mode           TEXT NOT NULL DEFAULT 'MIXED',                       -- MIXED (elimination + 1 flag round) | ELIMINATION | FLAG
+  soft_lock            INTEGER NOT NULL DEFAULT 0,                          -- tanks per side may grow up to the soft-lock maximum
+  mode                 TEXT NOT NULL DEFAULT 'STANDARD',                    -- STANDARD | FFA (free for all: Hawk vs Eagle vs Schwalbenheim, Dustbowl II only)
+  schwalben_count      INTEGER NOT NULL DEFAULT 0,
+  schwalben_players    INTEGER,
+  schwalben_wins       INTEGER NOT NULL DEFAULT 0,
   announce_channel_id  TEXT,
   announce_message_id  TEXT,
   loadout_channel_id   TEXT,
@@ -134,7 +141,7 @@ CREATE INDEX IF NOT EXISTS idx_matches_referee ON matches(referee_id);
 CREATE TABLE IF NOT EXISTS match_teams (
   id        INTEGER PRIMARY KEY AUTOINCREMENT,
   match_id  INTEGER NOT NULL REFERENCES matches(id) ON DELETE CASCADE,
-  side      TEXT NOT NULL CHECK (side IN ('H','E')),
+  side      TEXT NOT NULL CHECK (side IN ('H','E','S')),
   slot      INTEGER NOT NULL,
   school_id INTEGER NOT NULL REFERENCES schools(id) ON DELETE RESTRICT,
   UNIQUE (match_id, side, slot)
@@ -182,3 +189,61 @@ CREATE TABLE IF NOT EXISTS audit_logs (
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 CREATE INDEX IF NOT EXISTS idx_audit_created ON audit_logs(created_at);
+
+-- /bite (owner-only): how many times one user has bitten another.
+CREATE TABLE IF NOT EXISTS bites (
+  biter_id   TEXT NOT NULL,
+  target_id  TEXT NOT NULL,
+  count      INTEGER NOT NULL DEFAULT 0,
+  updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+  PRIMARY KEY (biter_id, target_id)
+);
+
+-- ---------------------------------------------------------------------------------------------------------------
+-- Google Sheet sync (v1.2): prices and school finances. These tables are a cache of the sheet - they are
+-- replaced wholesale on every sync, so nothing here is ever edited by hand.
+-- ---------------------------------------------------------------------------------------------------------------
+
+-- One row per bot vehicle that could be matched to a row of the "Market calculations" tab.
+CREATE TABLE IF NOT EXISTS tank_prices (
+  tank_id        INTEGER PRIMARY KEY REFERENCES tanks(id) ON DELETE CASCADE,
+  sheet_name     TEXT NOT NULL,
+  market_price   REAL NOT NULL,          -- what the vehicle is worth: base price, or required tank + upgrade for upgrade vehicles
+  buy_price      REAL,                   -- price to buy from the JSF with the normal 10% tax (upgrade vehicles: base + upgrade, no tax)
+  sell_price     REAL,                   -- what the JSF pays when a school sells it (after the 15% / 35% cut)
+  is_upgrade     INTEGER NOT NULL DEFAULT 0,
+  required_tank  TEXT,                   -- upgrade vehicles: the vehicle that has to be owned first
+  upgrade_cost   REAL,
+  in_stock       TEXT,                   -- number, 'always', 'not available'...
+  sheet_tier     TEXT,
+  sheet_updated  TEXT,                   -- the "Last updated" cell
+  synced_at      INTEGER NOT NULL
+);
+
+-- Equipment prices; equipment_id NULL + key 'camo' is the price of one camouflage.
+CREATE TABLE IF NOT EXISTS equipment_prices (
+  key          TEXT PRIMARY KEY,
+  equipment_id INTEGER REFERENCES equipment(id) ON DELETE CASCADE,
+  sheet_name   TEXT NOT NULL,
+  price        REAL NOT NULL,
+  buy_price    REAL,
+  sell_price   REAL,
+  synced_at    INTEGER NOT NULL
+);
+
+-- One row per school from the "School calculations" tab.
+CREATE TABLE IF NOT EXISTS school_finances (
+  school_id          INTEGER PRIMARY KEY REFERENCES schools(id) ON DELETE CASCADE,
+  sheet_name         TEXT NOT NULL,
+  balance            REAL NOT NULL,      -- "new Budget": the money the school has right now
+  past_balance       REAL,               -- "past Budget": before the latest update
+  period_spent       REAL,               -- "Total cost" in the school's own block
+  period_earned      REAL,               -- "Total earning" in the school's own block
+  last_update        TEXT,               -- date text from the school's block
+  barred_restock     INTEGER NOT NULL DEFAULT 0,
+  barred_betting     INTEGER NOT NULL DEFAULT 0,
+  tax_exempt         INTEGER NOT NULL DEFAULT 0,
+  evaded_tax         INTEGER NOT NULL DEFAULT 0,
+  betting_probability TEXT,
+  synced_at          INTEGER NOT NULL
+);

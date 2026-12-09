@@ -136,15 +136,32 @@ function viewPayload(ctx, id, member, userId) {
     if (life.length) components.push(row(...life));
 
     if ([STATUS.ACTIVE, STATUS.COMPLETED].includes(d.status)) {
-      components.push(
-        row(
-          btn(`mt:rh+:${id}`, 'Hawk +1', ButtonStyle.Secondary).setEmoji(SIDES.H.emojiObj),
-          btn(`mt:rh-:${id}`, 'Hawk −1', ButtonStyle.Secondary, h.hawkWins < 1),
-          btn(`mt:re+:${id}`, 'Eagle +1', ButtonStyle.Secondary).setEmoji(SIDES.E.emojiObj),
-          btn(`mt:re-:${id}`, 'Eagle −1', ButtonStyle.Secondary, h.eagleWins < 1),
-          btn(`mt:score:${id}`, '✍️ Set score', ButtonStyle.Primary),
-        ),
-      );
+      if (h.isFfa) {
+        // Three teams do not fit in one row of five buttons: +1 on top, −1 below.
+        components.push(
+          row(
+            btn(`mt:rh+:${id}`, 'Hawk +1', ButtonStyle.Secondary).setEmoji(SIDES.H.emojiObj),
+            btn(`mt:re+:${id}`, 'Eagle +1', ButtonStyle.Secondary).setEmoji(SIDES.E.emojiObj),
+            btn(`mt:rs+:${id}`, 'Schwalbenheim +1', ButtonStyle.Secondary).setEmoji(SIDES.S.emojiObj),
+            btn(`mt:score:${id}`, '✍️ Set score', ButtonStyle.Primary),
+          ),
+          row(
+            btn(`mt:rh-:${id}`, 'Hawk −1', ButtonStyle.Secondary, h.hawkWins < 1),
+            btn(`mt:re-:${id}`, 'Eagle −1', ButtonStyle.Secondary, h.eagleWins < 1),
+            btn(`mt:rs-:${id}`, 'Schwalbenheim −1', ButtonStyle.Secondary, h.schwalbenWins < 1),
+          ),
+        );
+      } else {
+        components.push(
+          row(
+            btn(`mt:rh+:${id}`, 'Hawk +1', ButtonStyle.Secondary).setEmoji(SIDES.H.emojiObj),
+            btn(`mt:rh-:${id}`, 'Hawk −1', ButtonStyle.Secondary, h.hawkWins < 1),
+            btn(`mt:re+:${id}`, 'Eagle +1', ButtonStyle.Secondary).setEmoji(SIDES.E.emojiObj),
+            btn(`mt:re-:${id}`, 'Eagle −1', ButtonStyle.Secondary, h.eagleWins < 1),
+            btn(`mt:score:${id}`, '✍️ Set score', ButtonStyle.Primary),
+          ),
+        );
+      }
     }
     const misc = [];
     if ([STATUS.DRAFT, STATUS.READY, STATUS.ACTIVE].includes(d.status)) misc.push(btn(`mt:sched:${id}`, '📅 Set time'));
@@ -271,6 +288,7 @@ function scoreModal(ctx, id) {
     .addComponents(
       num('hawk', `${truncate(s.matches.schoolNames(d, 'H'), 28)} (Hawk)`, d.hawkWins),
       num('eagle', `${truncate(s.matches.schoolNames(d, 'E'), 27)} (Eagle)`, d.eagleWins),
+      ...(d.mode === 'FFA' ? [num('schwalben', `${truncate(s.matches.schoolNames(d, 'S'), 20)} (Schwalbenheim)`, d.schwalbenWins)] : []),
     );
 }
 
@@ -325,8 +343,10 @@ async function handle(ctx, i, parts) {
     case 'rh+':
     case 'rh-':
     case 're+':
-    case 're-': {
-      const side = action[1] === 'h' ? 'H' : 'E';
+    case 're-':
+    case 'rs+':
+    case 'rs-': {
+      const side = { h: 'H', e: 'E', s: 'S' }[action[1]];
       return mutate(() => s.matches.adjustRound(id, side, action[2] === '+' ? 1 : -1, actor));
     }
     case 'score':
@@ -334,7 +354,8 @@ async function handle(ctx, i, parts) {
     case 'scoremodal': {
       const hawk = parseQuantity(i.fields.getTextInputValue('hawk'), { min: 0, max: 99 });
       const eagle = parseQuantity(i.fields.getTextInputValue('eagle'), { min: 0, max: 99 });
-      return mutate(() => s.matches.setRounds(id, { hawk, eagle }, actor));
+      const schwalben = s.matches.load(id)?.mode === 'FFA' ? parseQuantity(i.fields.getTextInputValue('schwalben'), { min: 0, max: 99 }) : undefined;
+      return mutate(() => s.matches.setRounds(id, { hawk, eagle, schwalben }, actor));
     }
     case 'sched':
       return i.showModal(scheduleModal(ctx, id, i.user.id));

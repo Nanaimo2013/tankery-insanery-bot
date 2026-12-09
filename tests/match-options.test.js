@@ -130,6 +130,8 @@ test('wizard: night battles, no player cap, banned maps, volunteer-blocked schoo
   await act('nocap'); assert.equal(st.draft.noPlayerCap, true);
 
   await act('next');
+  assert.equal(st.step, 'combat');
+  await act('next');
   assert.equal(st.step, 'restrictions');
   // volunteers off: no school menu
   let ids = last.components.map((r) => r.toJSON().components[0].custom_id.split(':')[2]);

@@ -49,7 +49,9 @@ test('wizard: players, volunteers and editing loadouts/equipment from the review
   await act('volmodal', fields2({ n: '2' })); assert.deepEqual([st.draft.volunteersMode, st.draft.volunteersMax], ['LIMITED', 2]);
   await act('players', sel('5'));
   await act('full'); assert.equal(st.draft.fullLoadout, true);
-  await act('next'); // rules -> maps, volunteers & notes
+  await act('next'); // rules -> rounds, lending & soft lock
+  assert.equal(st.step, 'combat');
+  await act('next'); // -> maps, volunteers & notes
   assert.equal(st.step, 'restrictions');
   await act('next'); // -> equipment (tanks skipped by full loadout)
   assert.equal(st.step, 'equipment');

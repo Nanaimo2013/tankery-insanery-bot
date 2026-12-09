@@ -6,20 +6,21 @@
 'use strict';
 
 const { z } = require('zod');
-const { emptyLoadout, WEAPON_CLASSES, SLOTS, OUTPUT_TIER, MTC_TEAMS, MANDATORY_EQUIPMENT } = require('../../config/mtc');
+const { emptyLoadout, WEAPON_CLASSES, SLOTS, OUTPUT_TIER, MTC_TEAMS, MTC_TEAMS_FFA, MANDATORY_EQUIPMENT } = require('../../config/mtc');
 const { SIDES } = require('../../config/matches');
 
 const equipEntry = z.object({ NameID: z.string().min(1), Tier: z.number().int().min(0) }).strict();
 const vehicleEntry = z.object({ NameID: z.string().min(1), Tier: z.number().int().min(0), LimitPerTeam: z.number().int().min(1) }).strict();
 const slotsShape = z.object(Object.fromEntries(SLOTS.map((s) => [s, z.array(equipEntry)]))).strict();
 const classesShape = z.object(Object.fromEntries(WEAPON_CLASSES.map((c) => [c, slotsShape]))).strict();
+const ALL_TEAMS = [...new Set([...MTC_TEAMS, ...MTC_TEAMS_FFA])];
 const loadoutSchema = z
   .object({
-    WeaponClasses: z.object({ ...Object.fromEntries(WEAPON_CLASSES.map((c) => [c, slotsShape])), ...Object.fromEntries(MTC_TEAMS.map((t) => [t, classesShape])) }).strict(),
+    WeaponClasses: z.object({ ...Object.fromEntries(WEAPON_CLASSES.map((c) => [c, slotsShape])), ...Object.fromEntries(MTC_TEAMS.map((t) => [t, classesShape])), ...Object.fromEntries(ALL_TEAMS.filter((t) => !MTC_TEAMS.includes(t)).map((t) => [t, classesShape.optional()])) }).strict(),
     Vehicles: z
       .object({
         GeneralLoadout: z.array(vehicleEntry),
-        TeamSpecificLoadout: z.object(Object.fromEntries(MTC_TEAMS.map((t) => [t, z.array(vehicleEntry).optional()]))).strict(),
+        TeamSpecificLoadout: z.object(Object.fromEntries(ALL_TEAMS.map((t) => [t, z.array(vehicleEntry).optional()]))).strict(),
       })
       .strict(),
   })
@@ -29,12 +30,13 @@ const loadoutSchema = z
 class MTCService {
   /**
    * @param {object} p
-   * @param {{side:'H'|'E', vehicles:{name_id:string,quantity:number}[], equipment:{name_id:string,class_name:string,slot:string}[]}[]} p.teams
+   * @param {{side:'H'|'E'|'S', vehicles:{name_id:string,quantity:number}[], equipment:{name_id:string,class_name:string,slot:string}[]}[]} p.teams
    *        one entry per school; schools on the same side are merged into that side's team section
    * @param {{name_id:string,class_name:string,slot:string}[]} [p.overall] equipment given to everyone ("the basics")
    */
   buildLoadout({ teams, overall = [] }) {
-    const out = emptyLoadout();
+    const ffa = teams.some((t) => t.side === 'S');
+    const out = emptyLoadout(ffa ? MTC_TEAMS_FFA : MTC_TEAMS);
     const key = (cls, slot, id) => `${cls}|${slot}|${id}`;
 
     // Overall equipment: mandatory tools first, then the match's basics (de-duplicated).
@@ -56,7 +58,7 @@ class MTCService {
     }
 
     // Each side gets ONLY its own schools' vehicles and equipment.
-    for (const code of ['E', 'H']) {
+    for (const code of ffa ? ['E', 'H', 'S'] : ['E', 'H']) {
       const side = SIDES[code];
       const sideTeams = teams.filter((t) => t.side === code);
       if (!sideTeams.length) continue;

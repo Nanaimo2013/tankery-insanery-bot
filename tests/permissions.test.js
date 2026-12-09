@@ -137,7 +137,7 @@ test('viewer command payload only contains read-only browsing commands', () => {
   assert.deepEqual(main.map((c) => c.name).sort(), [...commands.keys()].sort(), 'main gets every command');
 
   const names = viewer.map((c) => c.name).sort();
-  assert.deepEqual(names, ['help', 'loadout', 'school', 'tank']);
+  assert.deepEqual(names, ['bite', 'help', 'loadout', 'school', 'tank']);
   assert.ok(!names.includes('match') && !names.includes('admin') && !names.includes('referee'));
 
   // Collect every registered action path and make sure each one is on the viewer allow-list.

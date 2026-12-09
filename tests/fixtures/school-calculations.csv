@@ -1,0 +1,25 @@
+r,Overrall school budgets 6th December 2026 ,,,,,,,checklist for update,,Barred from next market restock,,Barred betting,Tax exempted,Evaded Tax,Betting Probability
+,Schools,,past Budget ,,new Budget 
+,Ōarai Girls' Academy,,"$1,245,085.00",,"$157,585.00",,,TRUE,,TRUE,,FALSE,,FALSE,Normal Probablity
+,St. Gloriana Girls College,,"$1,003,506.00",,"$372,706.00",,,TRUE,,FALSE,,FALSE,,FALSE,Normal Probablity
+,Kuromorimine Girls' Academy,,"$9,455,166.00",,"$9,105,977.18",,,TRUE,,FALSE,,FALSE,,FALSE,Normal Probablity
+,Continuation High School,,"$1,355,994.00",,"$313,639.50",,,TRUE,,TRUE,,FALSE,,FALSE,Normal Probablity
+,BC Freedom Academy,,"$3,264,042.00",,"$3,174,042.00",,,TRUE,,FALSE,,FALSE,,FALSE,Normal Probablity
+,Koala High School,,"$5,829,862.00",,"$5,999,862.00",,,TRUE,,FALSE,,FALSE,,FALSE,Normal Probablity
+,Yogurt Academy,,"$889,721.00",,"$889,721.00",,,TRUE,,FALSE,,FALSE,,FALSE,Normal Probablity
+,Blue Division High School,,"$265,456.00",,"$265,456.00",,,FALSE,,FALSE,,FALSE,,FALSE,Normal Probablity
+,no school,,"$500,000.00",,"$500,000.00",,,FALSE,,FALSE,,FALSE,,FALSE,Normal Probablity
+
+,Ōarai Girls' Academy
+,Date of transaction,,Type,Item,Qty,Base Price,Tax percentage,Tax ,Cost,Earn,Total Cost ,Total Earning,,Name of School,,Overall school amount ,,Total cost,Total earning,Total amount
+,6 December,,,,,,,,,,"$1,519,500.00","$432,000.00",,Ōarai Girls' Academy,,"$1,245,085.00",,"$1,519,500.00","$432,000.00","$157,585.00"
+,,,Sale,,0,$0.00,15%,,,$0.00
+
+,Kuromorimine Girls' Academy
+,Date of transaction,,Type,Item,Qty,Base Price,Tax percentage,Tax ,Cost,Earn,Total Cost ,Total Earning,,Name of School,,Overall current amount ,,Total cost,Total earning,Total amount
+,6 December,,,,,,,,,,"$1,459,200.00","$1,110,011.18",,Kuromorimine Girls' Academy,,"$9,455,166.00",,"$1,459,200.00","$1,110,011.18","$9,105,977.18"
+,,,Sale,pak puma ,1,"$120,895.50",15%,"$18,134.33",,"$102,761.18"
+
+,no school 
+,Date of transaction,,Type,Item,Qty,Base Price,Tax percentage,Tax ,Cost,Earn,Total Cost ,Total Earning,,Name of School,,Overall current amount ,,Total cost,Total earning,Total amount
+,19 November,,,,,,,,,,$0.00,$0.00,,Zawisza ,,"$500,000.00",,$0.00,$0.00,"$500,000.00"

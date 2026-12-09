@@ -67,4 +67,22 @@ function formatLabel(era) {
   return { WWI: 'WWI', WWII: 'WWII', COLD_WAR: 'Cold War', MODERN: 'Modern' }[era] ?? era;
 }
 
-module.exports = { normalize, truncate, timestamp, fileStamp, matchCode, chunkLines, parseJsonArray, paginate, formatLabel };
+/** 1234567 -> "$1,234,567" (whole dollars). */
+function money(n) {
+  if (n === null || n === undefined || Number.isNaN(Number(n))) return '-';
+  const v = Math.round(Number(n));
+  return `${v < 0 ? '-' : ''}$${Math.abs(v).toLocaleString('en-US')}`;
+}
+
+/** 1234567 -> "$1.23M", 432000 -> "$432k". */
+function moneyShort(n) {
+  const v = Number(n);
+  if (!Number.isFinite(v)) return '-';
+  const a = Math.abs(v);
+  const sign = v < 0 ? '-' : '';
+  if (a >= 1e6) return `${sign}$${(a / 1e6).toFixed(a >= 1e7 ? 1 : 2).replace(/\.?0+$/, '')}M`;
+  if (a >= 1e4) return `${sign}$${Math.round(a / 1e3)}k`;
+  return money(v);
+}
+
+module.exports = { money, moneyShort, normalize, truncate, timestamp, fileStamp, matchCode, chunkLines, parseJsonArray, paginate, formatLabel };

@@ -33,9 +33,10 @@ const data = new SlashCommandBuilder()
   .addSubcommand((s) => addMatch(s.setName('finish').setDescription('Finish a running match - the side with more round wins is the winner')))
   .addSubcommand((s) => addMatch(s.setName('cancel').setDescription('Cancel a match')))
   .addSubcommand((s) =>
-    addMatch(s.setName('rounds').setDescription('Record round wins (Hawk Republic vs Eagle Federation)'))
+    addMatch(s.setName('rounds').setDescription('Record round wins (Hawk Republic vs Eagle Federation, plus Schwalbenheim in a free for all)'))
       .addIntegerOption((o) => o.setName('hawk').setDescription('Round wins for the Hawk Republic school(s)').setMinValue(0).setMaxValue(99))
-      .addIntegerOption((o) => o.setName('eagle').setDescription('Round wins for the Eagle Federation school(s)').setMinValue(0).setMaxValue(99)),
+      .addIntegerOption((o) => o.setName('eagle').setDescription('Round wins for the Eagle Federation school(s)').setMinValue(0).setMaxValue(99))
+      .addIntegerOption((o) => o.setName('schwalbenheim').setDescription('Round wins for the Schwalbenheim Kingdom school (free for all only)').setMinValue(0).setMaxValue(99)),
   )
   .addSubcommand((s) =>
     addMatch(s.setName('schedule').setDescription('Set the match date & time (shown to everyone in their own timezone)'))
@@ -104,8 +105,9 @@ async function execute(ctx, i) {
       const m = matchOpt(ctx, i);
       const hawk = i.options.getInteger('hawk');
       const eagle = i.options.getInteger('eagle');
-      if (hawk === null && eagle === null) throw new ValidationError('Give the round wins for at least one side (hawk and/or eagle).');
-      const after = s.matches.setRounds(m.id, { hawk: hawk ?? undefined, eagle: eagle ?? undefined }, actor);
+      const schwalben = i.options.getInteger('schwalbenheim');
+      if (hawk === null && eagle === null && schwalben === null) throw new ValidationError('Give the round wins for at least one side (hawk, eagle and/or schwalbenheim).');
+      const after = s.matches.setRounds(m.id, { hawk: hawk ?? undefined, eagle: eagle ?? undefined, schwalben: schwalben ?? undefined }, actor);
       return done(m.id, `Round wins for ${matchCode(m.id)}: **${s.matches.result(after).text}**`);
     }
     case 'schedule': {

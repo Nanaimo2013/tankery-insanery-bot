@@ -24,6 +24,7 @@ module.exports = {
     applyPresence(client, ctx.services.maintenance.status());
     ctx.services.maintenance.on('change', (state) => applyPresence(client, state));
     ctx.services.backups.start();
+    ctx.services.sheets.start();
     if (!client.guilds.cache.has(ctx.config.discord.guildId)) {
       getLogger().warn('The bot is not a member of GUILD_ID - invite it, then run `npm run deploy`.');
     }

@@ -102,11 +102,12 @@ const PAGES = [
           ['/school list', 'every school, with page buttons and search'],
           ['/school view <school>', 'overview: country, vehicles, equipment, camouflage and decals'],
           ['/school tanks <school>', 'the full vehicle list with quantities'],
+          ['/school stats <school>', 'wins/losses, rounds, balance and total net worth'],
         ])),
         field('🚜 Vehicles', cmds([
           ['/tank list', 'browse the whole MTC catalogue'],
           ['/tank search <query>', 'e.g. `tiger`, `sherman`, `t-34`'],
-          ['/tank info <tank>', 'nation, type, era, tier and the exact MTC NameID'],
+          ['/tank info <tank>', 'nation, type, era, tier, market price and the exact MTC NameID'],
         ])),
         field('ℹ️ Good to know', [
           `• ${h.viewer || h.config.access.publicLoadoutView ? 'Anyone can open `/school view` and `/school tanks`.' : 'Opening a school\'s loadout (`/school view`, `/school tanks`) needs the **TI Referee** role on this server.'}`,
@@ -140,6 +141,8 @@ const PAGES = [
           '**1️⃣ Format** - 1v1 up to 5v5, or **Custom** for uneven sides (e.g. 2 vs 3)',
           `**2️⃣ ${SIDES.H.name}** schools`,
           `**3️⃣ ${SIDES.E.name}** schools`,
+          `🟩 **Free for all** - pick it as the format for a **1v1v1**: one school each for ${SIDES.H.name}, ${SIDES.E.name} and ${SIDES.S.name} (an extra step after Eagle). It is only played on **Dustbowl II**, so there is no map ban. The team with the most round wins takes the match.`,
+          '**🏁 Rounds, lending & soft lock** - pick the round type (elimination + 1 flag round by default, elimination only, or flag only), whether schools may lend tanks (default: no), and a soft lock that lets each side grow past its tanks-per-side number up to the soft-lock maximum (8 by default).',
           '**4️⃣ Rules** - tier limit, **tanks per side** (5 vs 5 tanks...), **night battles** yes/no, **no player cap** (anyone can join, the tanks are the limit), **volunteers** (off / max per school / all), **full loadout** on/off, date & time',
           '**5️⃣ Maps, volunteers & notes** - **banned maps**, schools that **may not send volunteers**, and extra **terms & notes**',
           '**6️⃣ Tanks** - pick vehicles and amounts _(skipped when full loadout is on)_',

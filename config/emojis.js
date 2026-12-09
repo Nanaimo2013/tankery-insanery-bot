@@ -17,6 +17,9 @@ const E = (name, id) => Object.freeze({ name, id });
 const TEAM_EMOJIS = Object.freeze({
   H: E('Hawk_Republic', '1555319838682124308'),
   E: E('Eage_Federation', '1555328175276425348'),
+  // Schwalbenheim Kingdom (free for all) has no custom emoji yet: a plain emoji is used. To use a custom one, replace this
+  // line with E('Schwalbenheim', '<emoji id>') like the two above.
+  S: Object.freeze({ unicode: '🟩' }),
 });
 
 /** [pattern matched against the lower-cased school name with everything, emoji] */
@@ -68,7 +71,7 @@ const withEmoji = (school) => `${schoolEmoji(school)} ${typeof school === 'strin
 /** Image URL of the school's emoji (for embed thumbnails), or null. */
 const schoolEmojiUrl = (school) => { const e = findSchoolEmoji(school); return e ? cdn(e) : null; };
 
-const teamEmoji = (code) => markup(TEAM_EMOJIS[code]);
-const teamEmojiObj = (code) => ({ id: TEAM_EMOJIS[code].id, name: TEAM_EMOJIS[code].name });
+const teamEmoji = (code) => (TEAM_EMOJIS[code].unicode ?? markup(TEAM_EMOJIS[code]));
+const teamEmojiObj = (code) => (TEAM_EMOJIS[code].unicode ? { name: TEAM_EMOJIS[code].unicode } : { id: TEAM_EMOJIS[code].id, name: TEAM_EMOJIS[code].name });
 
 module.exports = { FALLBACK, TEAM_EMOJIS, SCHOOL_EMOJI_RULES, findSchoolEmoji, schoolEmoji, schoolEmojiObj, schoolEmojiUrl, withEmoji, teamEmoji, teamEmojiObj };

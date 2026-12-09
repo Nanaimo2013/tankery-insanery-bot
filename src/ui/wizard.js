@@ -12,7 +12,7 @@ const {
 const { ValidationError, parseQuantity } = require('../utils/validators');
 const { truncate, chunkLines, matchCode } = require('../utils/formatters');
 const { parseSchedule, discordWhen } = require('../utils/time');
-const { FORMAT_PRESETS, SIDES, TIER_CHOICES, PLAYER_PRESETS, VOLUNTEER_MODES, VOLUNTEER_PRESETS, volunteerLabel, tanksLabel, NOTES_MAX } = require('../../config/matches');
+const { FORMAT_PRESETS, SIDES, MATCH_MODES, FFA_MAP_KEY, ROUND_MODES, roundRulesText, TIER_CHOICES, PLAYER_PRESETS, VOLUNTEER_MODES, VOLUNTEER_PRESETS, volunteerLabel, tanksLabel, NOTES_MAX } = require('../../config/matches');
 const { MTC_MAPS, isMapKey, mapName } = require('../../config/maps');
 const { schoolEmoji, schoolEmojiObj } = require('../../config/emojis');
 const { eph, actorOf, updateOrReply, jsonFile, reply } = require('./common');
@@ -22,7 +22,9 @@ const STEP_TITLE = {
   format: 'Match format',
   hawk: 'Hawk Republic school(s)',
   eagle: 'Eagle Federation school(s)',
+  schwalben: 'Schwalbenheim Kingdom school',
   rules: 'Rules: tier, tanks, volunteers & time',
+  combat: 'Rounds, lending & soft lock',
   restrictions: 'Maps, volunteers & notes',
   tanks: 'Select tanks',
   equipment: 'Equipment',
@@ -39,7 +41,7 @@ const sweep = setInterval(() => {
 sweep.unref?.();
 
 /** Steps for this draft: the tank picker is skipped when every school brings its full loadout. */
-const stepsOf = (state) => ['format', 'hawk', 'eagle', 'rules', 'restrictions', ...(state.draft.fullLoadout ? [] : ['tanks']), 'equipment', 'review'];
+const stepsOf = (state) => ['format', 'hawk', 'eagle', ...(MatchService.isFfa(state.draft) ? ['schwalben'] : []), 'rules', 'combat', 'restrictions', ...(state.draft.fullLoadout ? [] : ['tanks']), 'equipment', 'review'];
 
 function createSession(userId, state) {
   const id = crypto.randomBytes(4).toString('hex');
@@ -61,12 +63,16 @@ function getSession(id, userId) {
 const btn = (sid, action, label, style = ButtonStyle.Secondary, disabled = false) =>
   new ButtonBuilder().setCustomId(`wz:${sid}:${action}`).setLabel(label).setStyle(style).setDisabled(disabled);
 const row = (...c) => new ActionRowBuilder().addComponents(...c);
-const listKey = (side) => (side === 'H' ? 'hawk' : 'eagle');
-const sideColor = (ctx, code) => (code === 'H' ? ctx.config.colors.hawk : ctx.config.colors.eagle);
+const listKey = (side) => ({ H: 'hawk', E: 'eagle', S: 'schwalben' })[side];
+const sideColor = (ctx, code) => ({ H: ctx.config.colors.hawk, E: ctx.config.colors.eagle, S: ctx.config.colors.schwalben })[code];
+/** Which team a "pick schools" step is for. */
+const STEP_SIDE = Object.freeze({ hawk: 'H', eagle: 'E', schwalben: 'S' });
+const isPickStep = (step) => step in STEP_SIDE;
+const countOf = (d, side) => ({ H: d.hawkCount, E: d.eagleCount, S: d.schwalbenCount ?? 0 })[side];
 
 function candidates(ctx, state, side) {
-  const other = side === 'H' ? state.draft.eagle : state.draft.hawk;
-  const dup = ctx.config.matches.allowDuplicateSchools;
+  const other = ['H', 'E', 'S'].filter((c) => c !== side).flatMap((c) => state.draft[listKey(c)] ?? []);
+  const dup = ctx.config.matches.allowDuplicateSchools && !MatchService.isFfa(state.draft); // a free for all is always three different schools
   return ctx.services.schools.list({ includeDisabled: false }).filter((s) => dup || !other.includes(s.id));
 }
 
@@ -101,6 +107,9 @@ function volunteerValue(d) {
   return 'off';
 }
 
+/** "5 vs 5" - or "5 vs 5 vs 5" in a free for all. */
+const playersText = (d) => (MatchService.isFfa(d) ? tanksLabel(d.hawkPlayers, d.eaglePlayers, d.schwalbenPlayers ?? null) : tanksLabel(d.hawkPlayers, d.eaglePlayers));
+
 const tierLabel = (cap) => (cap === null ? 'No tier limit' : cap === 1 ? 'Tier 1 only' : `Tier ${cap} and below`);
 
 // ------------------------------------------------------------------ rendering
@@ -115,9 +124,10 @@ function render(ctx, sid, state) {
   const d = state.draft;
 
   if (state.step === 'format') {
-    head.setDescription('Choose how many schools play for **Hawk Republic** and for **Eagle Federation**. Use **Custom** for uneven sides such as 2 vs 3.');
+    head.setDescription('Choose how many schools play for **Hawk Republic** and for **Eagle Federation**. Use **Custom** for uneven sides such as 2 vs 3.\n\n🟩 **Free for all** is a 1v1v1 between **Hawk Republic**, **Eagle Federation** and **Schwalbenheim Kingdom**, played on **Dustbowl II** only.');
     const max = ctx.config.matches.maxTeams;
     const opts = FORMAT_PRESETS.filter((n) => n <= max).map((n) => ({ label: `${n} vs ${n}`, value: String(n) }));
+    opts.unshift({ label: 'Free for all (1v1v1)', value: 'ffa', description: 'Hawk vs Eagle vs Schwalbenheim - Dustbowl II only' });
     opts.push({ label: 'Custom…', value: 'custom', description: `Any size up to ${max} schools per side` });
     out.components.push(row(new StringSelectMenuBuilder().setCustomId(`wz:${sid}:fmt`).setPlaceholder('Select match format').addOptions(opts)));
     out.components.push(row(btn(sid, 'cancel', '✖ Cancel', ButtonStyle.Danger)));
@@ -125,10 +135,10 @@ function render(ctx, sid, state) {
     return out;
   }
 
-  if (state.step === 'hawk' || state.step === 'eagle') {
-    const side = state.step === 'hawk' ? 'H' : 'E';
+  if (isPickStep(state.step)) {
+    const side = STEP_SIDE[state.step];
     const info = SIDES[side];
-    const need = side === 'H' ? d.hawkCount : d.eagleCount;
+    const need = countOf(d, side);
     const chosen = d[listKey(side)];
     const cand = candidates(ctx, state, side);
     const pages = Math.max(1, Math.ceil(cand.length / PAGE));
@@ -166,7 +176,7 @@ function render(ctx, sid, state) {
     head.addFields(
       { name: '🎚️ Tier limit', value: `**${tierLabel(d.tierCap)}**\nVehicles above this tier cannot be brought.`, inline: true },
       { name: '📦 Loadouts', value: d.fullLoadout ? '**Full loadouts** - every school brings everything it owns (within the tier limit).' : '**Chosen vehicles** - you pick the tanks for each school.', inline: true },
-      { name: '🚜 Tanks per side', value: `**${tanksLabel(d.hawkPlayers, d.eaglePlayers)}**\n${d.hawkPlayers == null ? '_Pick how many tanks fight (e.g. 5 vs 5)._' : 'Tanks fighting per side, not schools.'}`, inline: true },
+      { name: '🚜 Tanks per side', value: `**${playersText(d)}**\n${d.hawkPlayers == null ? '_Pick how many tanks fight (e.g. 5 vs 5)._' : 'Tanks fighting per side, not schools.'}`, inline: true },
       { name: '👥 Player cap', value: d.noPlayerCap ? '**No player cap**\nAnyone can join - the tanks are the limit.' : '**Capped by tanks**\nOne player per tank.', inline: true },
       { name: '🌙 Night battles', value: d.nightBattles ? '**Yes**' : '**No**', inline: true },
       { name: '🙋 Volunteers', value: `**${volunteerLabel(d.volunteersMode, d.volunteersMax)}**\nExtra volunteer players on top of the normal ones.`, inline: true },
@@ -175,9 +185,10 @@ function render(ctx, sid, state) {
     const opts = TIER_CHOICES.map((t) => ({ label: t.label, value: t.value, default: t.cap === d.tierCap }));
     out.components.push(row(new StringSelectMenuBuilder().setCustomId(`wz:${sid}:tier`).setPlaceholder('Tier limit').addOptions(opts)));
     const maxPlayers = ctx.config.matches.maxPlayers;
-    const popts = PLAYER_PRESETS.filter((n) => n <= maxPlayers).map((n) => ({ label: `${n} vs ${n} tanks`, value: String(n), default: d.hawkPlayers === n && d.eaglePlayers === n }));
+    const ffa = MatchService.isFfa(d);
+    const popts = PLAYER_PRESETS.filter((n) => n <= maxPlayers).map((n) => ({ label: ffa ? `${n} vs ${n} vs ${n} tanks` : `${n} vs ${n} tanks`, value: String(n), default: d.hawkPlayers === n && d.eaglePlayers === n && (!ffa || d.schwalbenPlayers === n) }));
     popts.push({ label: 'Custom…', value: 'custom', description: `Uneven sides or a bigger match (up to ${maxPlayers} per side)` });
-    out.components.push(row(new StringSelectMenuBuilder().setCustomId(`wz:${sid}:players`).setPlaceholder(`Tanks per side: ${tanksLabel(d.hawkPlayers, d.eaglePlayers)}`).addOptions(popts)));
+    out.components.push(row(new StringSelectMenuBuilder().setCustomId(`wz:${sid}:players`).setPlaceholder(`Tanks per side: ${playersText(d)}`).addOptions(popts)));
     const vcur = volunteerValue(d);
     const vopts = [
       { label: 'Volunteers not allowed', value: 'off' },
@@ -199,6 +210,33 @@ function render(ctx, sid, state) {
     return out;
   }
 
+  if (state.step === 'combat') {
+    const softMax = ctx.config.matches.softLockMax;
+    const rm = ROUND_MODES[d.roundMode] ?? ROUND_MODES.MIXED;
+    head.setDescription('Choose how rounds are won, whether schools may lend tanks to each other, and whether the number of tanks per side may grow.');
+    head.addFields(
+      { name: '🏁 Round type', value: `**${rm.label}**\n${roundRulesText(d.roundMode)}` },
+      { name: '🤝 Lending tanks', value: d.lendingAllowed ? '**Allowed** - schools may lend tanks to each other.' : '**Not allowed** (default)', inline: true },
+      { name: '🔓 Soft lock', value: d.softLock ? `**On** - tanks per side (${playersText(d)}) may grow up to **${softMax}** per side.` : `**Off** - tanks per side stays at ${playersText(d)}.`, inline: true },
+    );
+    out.components.push(
+      row(
+        new StringSelectMenuBuilder()
+          .setCustomId(`wz:${sid}:rmode`)
+          .setPlaceholder(`Round type: ${rm.short}`)
+          .addOptions(Object.values(ROUND_MODES).map((m) => ({ label: m.label, value: m.key, description: truncate(m.description, 100), default: m.key === (d.roundMode ?? 'MIXED') }))),
+      ),
+    );
+    out.components.push(
+      row(
+        btn(sid, 'lend', d.lendingAllowed ? '🤝 Lending tanks: ALLOWED' : '🤝 Lending tanks: NO', d.lendingAllowed ? ButtonStyle.Success : ButtonStyle.Secondary),
+        btn(sid, 'soft', d.softLock ? `🔓 Soft lock: ON (up to ${softMax})` : '🔒 Soft lock: OFF', d.softLock ? ButtonStyle.Success : ButtonStyle.Secondary),
+      ),
+    );
+    out.components.push(nav(sid, state, [continueBtn(sid, state)]));
+    return out;
+  }
+
   if (state.step === 'restrictions') {
     const allowed = d.volunteersMode && d.volunteersMode !== VOLUNTEER_MODES.OFF;
     const schoolIds = s.schools.list({ includeDisabled: false }).map((x) => x.id); // every school can be picked, not only the ones playing
@@ -206,13 +244,16 @@ function render(ctx, sid, state) {
     state.page = Math.min(state.page ?? 0, pages - 1);
     const slice = schoolIds.slice(state.page * PAGE, state.page * PAGE + PAGE);
     const blocked = s.matches.cleanBlocked(d);
-    head.setDescription('Pick the MTC maps that must **not** be played, which schools may **not** send volunteers, and add any extra terms for this match.');
+    const ffa = MatchService.isFfa(d);
+    head.setDescription(ffa ? 'A free for all is only played on **Dustbowl II**, so there is nothing to ban. Pick which schools may **not** send volunteers and add any extra terms for this match.' : 'Pick the MTC maps that must **not** be played, which schools may **not** send volunteers, and add any extra terms for this match.');
     head.addFields(
-      { name: '🗺️ Banned maps', value: d.bannedMaps?.length ? truncate(d.bannedMaps.map((k) => `• ${mapName(k)}`).join('\n'), 1000) : '_None - every map may be picked._', inline: true },
+      ffa
+        ? { name: '🗺️ Map', value: `**${mapName(FFA_MAP_KEY)}** (fixed)`, inline: true }
+        : { name: '🗺️ Banned maps', value: d.bannedMaps?.length ? truncate(d.bannedMaps.map((k) => `• ${mapName(k)}`).join('\n'), 1000) : '_None - every map may be picked._', inline: true },
       { name: '🚫 No volunteers from', value: !allowed ? '_Volunteers are not allowed in this match._' : blocked.length ? truncate(blocked.map((id) => `• ${schoolEmoji(s.schools.get(id))} ${s.schools.get(id)?.name ?? `#${id}`}`).join('\n'), 1000) : '_Nobody - every school may send volunteers._', inline: true },
       { name: '📜 Terms & notes', value: d.notes?.trim() ? truncate(d.notes, 1000) : '_None._' },
     );
-    out.components.push(
+    if (!ffa) out.components.push(
       row(
         new StringSelectMenuBuilder()
           .setCustomId(`wz:${sid}:maps`)
@@ -303,9 +344,11 @@ function render(ctx, sid, state) {
     const keys = teamKeys(d);
     const hKeys = keys.filter((k) => k[0] === 'H');
     const eKeys = keys.filter((k) => k[0] === 'E');
+    const sKeys = keys.filter((k) => k[0] === 'S');
     // One school per side is shown at a time (Hawk AND Eagle together); with 2+ schools on a side, the ◀ ▶ buttons switch which one.
     if (!hKeys.includes(state.eqKeyH)) state.eqKeyH = hKeys[0];
     if (!eKeys.includes(state.eqKeyE)) state.eqKeyE = eKeys[0];
+    if (sKeys.length && !sKeys.includes(state.eqKeyS)) state.eqKeyS = sKeys[0];
     if (!state.equipInit) {
       s.matches.applyTeamEquipmentDefaults(d);
       state.equipInit = true;
@@ -313,12 +356,13 @@ function render(ctx, sid, state) {
     const names = (ids) => truncate((ids ?? []).map((id) => `• ${s.equipment.get(id)?.name ?? `#${id}`}`).join('\n') || '_None_', 1000);
     head
       .setDescription(
-        '**All teams** get the basics below. On top of that every school gets **its own** equipment (taken from its loadout) - only that team receives it.\nUse the **Hawk** and **Eagle** menus to change both schools\' gear at the same time. `RemoveVehicle` is always included for everyone.',
+        '**All teams** get the basics below. On top of that every school gets **its own** equipment (taken from its loadout) - only that team receives it.\nUse the team menus to change every school\'s gear at the same time. `RemoveVehicle` is always included for everyone.',
       )
       .addFields(
         { name: '🧰 Equipment - ALL TEAMS', value: names(d.equipment) },
         { name: `${teamText(ctx, d, state.eqKeyH)} - extra equipment`, value: names(d.teamEquipment[state.eqKeyH]), inline: true },
         { name: `${teamText(ctx, d, state.eqKeyE)} - extra equipment`, value: names(d.teamEquipment[state.eqKeyE]), inline: true },
+        ...(sKeys.length ? [{ name: `${teamText(ctx, d, state.eqKeyS)} - extra equipment`, value: names(d.teamEquipment[state.eqKeyS]), inline: true }] : []),
       );
     const gearMenu = (action, key, placeholder) =>
       row(
@@ -341,6 +385,7 @@ function render(ctx, sid, state) {
     );
     out.components.push(gearMenu('eqh', state.eqKeyH, `${SIDES.H.short}: ${teamLabel(ctx, d, state.eqKeyH)} - extra equipment`));
     out.components.push(gearMenu('eqe', state.eqKeyE, `${SIDES.E.short}: ${teamLabel(ctx, d, state.eqKeyE)} - extra equipment`));
+    if (sKeys.length) out.components.push(gearMenu('eqs', state.eqKeyS, `${SIDES.S.short}: ${teamLabel(ctx, d, state.eqKeyS)} - extra equipment`));
     if (hKeys.length > 1 || eKeys.length > 1) {
       const hi = hKeys.indexOf(state.eqKeyH);
       const ei = eKeys.indexOf(state.eqKeyE);
@@ -375,6 +420,7 @@ function render(ctx, sid, state) {
   out.components.push(
     row(
       btn(sid, 'editrules', '⚙️ Rules & tanks', ButtonStyle.Secondary),
+      btn(sid, 'editcombat', '🏁 Rounds & lending', ButtonStyle.Secondary),
       btn(sid, 'editrestr', '🗺️ Maps & notes', ButtonStyle.Secondary),
       btn(sid, 'edittanks', '🚜 Edit loadouts', ButtonStyle.Secondary),
       btn(sid, 'editequip', '🧰 Edit equipment', ButtonStyle.Secondary),
@@ -405,9 +451,12 @@ async function startEdit(ctx, i, draft) {
 }
 
 // ------------------------------------------------------------------ interaction handling
-function resetSides(ctx, state, h, e) {
+function resetSides(ctx, state, h, e, { ffa = false } = {}) {
   const keep = ctx.services.settings.getBaseEquipmentIds();
-  Object.assign(state.draft, { hawkCount: h, eagleCount: e, hawk: [], eagle: [], vehicles: {}, equipment: keep, teamEquipment: {} });
+  Object.assign(state.draft, {
+    mode: ffa ? MATCH_MODES.FFA : MATCH_MODES.STANDARD, hawkCount: h, eagleCount: e, schwalbenCount: ffa ? 1 : 0, hawk: [], eagle: [], schwalben: [],
+    schwalbenPlayers: null, ...(ffa ? { bannedMaps: [] } : {}), vehicles: {}, equipment: keep, teamEquipment: {},
+  });
   state.equipInit = false;
 }
 
@@ -437,6 +486,11 @@ async function handle(ctx, i, parts) {
   switch (action) {
     case 'fmt': {
       const v = i.values[0];
+      if (v === 'ffa') {
+        resetSides(ctx, state, 1, 1, { ffa: true });
+        go(state, 'hawk');
+        return done();
+      }
       if (v === 'custom') {
         const max = ctx.config.matches.maxTeams;
         return i.showModal(
@@ -465,8 +519,8 @@ async function handle(ctx, i, parts) {
       return done();
     }
     case 'sch': {
-      const side = state.step === 'hawk' ? 'H' : 'E';
-      const need = side === 'H' ? d.hawkCount : d.eagleCount;
+      const side = STEP_SIDE[state.step];
+      const need = countOf(d, side);
       const page = Number(args[0]) || 0;
       const cand = candidates(ctx, state, side);
       const onPage = new Set(cand.slice(page * PAGE, page * PAGE + PAGE).map((x) => x.id));
@@ -507,11 +561,18 @@ async function handle(ctx, i, parts) {
           new ModalBuilder()
             .setCustomId(`wz:${sid}:playersmodal`)
             .setTitle('Tanks per side')
-            .addComponents(field('h', `Tanks for Hawk Republic (1–${max})`, d.hawkPlayers), field('e', `Tanks for Eagle Federation (1–${max})`, d.eaglePlayers)),
+            .addComponents(
+              field('h', `Tanks for Hawk Republic (1–${max})`, d.hawkPlayers),
+              field('e', `Tanks for Eagle Federation (1–${max})`, d.eaglePlayers),
+              ...(MatchService.isFfa(d) ? [field('s', `Tanks for Schwalbenheim Kingdom (1–${max})`, d.schwalbenPlayers)] : []),
+            ),
         );
       }
       const n = Number(v);
-      s.matches.validatePlayers(n, n);
+      if (MatchService.isFfa(d)) {
+        s.matches.validatePlayers(n, n, n);
+        d.schwalbenPlayers = n;
+      } else s.matches.validatePlayers(n, n);
       d.hawkPlayers = n;
       d.eaglePlayers = n;
       return done();
@@ -520,7 +581,11 @@ async function handle(ctx, i, parts) {
       const max = ctx.config.matches.maxPlayers;
       const h = parseQuantity(i.fields.getTextInputValue('h'), { min: 1, max });
       const e = parseQuantity(i.fields.getTextInputValue('e'), { min: 1, max });
-      s.matches.validatePlayers(h, e);
+      if (MatchService.isFfa(d)) {
+        const sw = parseQuantity(i.fields.getTextInputValue('s'), { min: 1, max });
+        s.matches.validatePlayers(h, e, sw);
+        d.schwalbenPlayers = sw;
+      } else s.matches.validatePlayers(h, e);
       d.hawkPlayers = h;
       d.eaglePlayers = e;
       return done();
@@ -551,6 +616,18 @@ async function handle(ctx, i, parts) {
     case 'night':
       d.nightBattles = !d.nightBattles;
       return done();
+    case 'lend':
+      d.lendingAllowed = !d.lendingAllowed;
+      return done();
+    case 'soft':
+      d.softLock = !d.softLock;
+      return done();
+    case 'rmode': {
+      const v = i.values[0];
+      if (!ROUND_MODES[v]) throw new ValidationError('Unknown round type.');
+      d.roundMode = v;
+      return done();
+    }
     case 'nocap':
       d.noPlayerCap = !d.noPlayerCap;
       return done();
@@ -567,7 +644,7 @@ async function handle(ctx, i, parts) {
       return done();
     }
     case 'notes': {
-      const t = new TextInputBuilder().setCustomId('text').setLabel('Terms & notes for this match').setStyle(TextInputStyle.Paragraph).setMaxLength(NOTES_MAX).setRequired(false).setPlaceholder('e.g. Put terms and conditions here that are not selected by the match settings. Anything players must agree to.');
+      const t = new TextInputBuilder().setCustomId('text').setLabel('Terms & notes for this match').setStyle(TextInputStyle.Paragraph).setMaxLength(NOTES_MAX).setRequired(false).setPlaceholder('Extra terms players must agree to that the match settings do not cover.');
       if (d.notes?.trim()) t.setValue(d.notes.slice(0, NOTES_MAX));
       return i.showModal(new ModalBuilder().setCustomId(`wz:${sid}:notesmodal`).setTitle('Terms & notes').addComponents(row(t)));
     }
@@ -588,6 +665,10 @@ async function handle(ctx, i, parts) {
       state.returnTo = 'review';
       go(state, 'rules');
       return done();
+    case 'editcombat':
+      state.returnTo = 'review';
+      go(state, 'combat');
+      return done();
     case 'edittanks':
       // Hand-editing vehicles means the match is no longer a pure "full loadout" - keep the current picks as the starting point.
       if (d.fullLoadout) {
@@ -602,6 +683,7 @@ async function handle(ctx, i, parts) {
       state.returnTo = 'review';
       state.eqKeyH = teamKeys(d).find((k) => k[0] === 'H');
       state.eqKeyE = teamKeys(d).find((k) => k[0] === 'E');
+      state.eqKeyS = teamKeys(d).find((k) => k[0] === 'S');
       go(state, 'equipment');
       return done();
     case 'sched': {
@@ -687,6 +769,9 @@ async function handle(ctx, i, parts) {
     case 'eqe':
       (d.teamEquipment ??= {})[state.eqKeyE] = ids();
       return done();
+    case 'eqs':
+      (d.teamEquipment ??= {})[state.eqKeyS] = ids();
+      return done();
     case 'eqhprev':
     case 'eqhnext':
     case 'eqeprev':
@@ -703,9 +788,9 @@ async function handle(ctx, i, parts) {
       d.equipment = s.settings.getBaseEquipmentIds();
       return done();
     case 'next': {
-      if (state.step === 'hawk' || state.step === 'eagle') {
-        const side = state.step === 'hawk' ? 'H' : 'E';
-        const need = side === 'H' ? d.hawkCount : d.eagleCount;
+      if (isPickStep(state.step)) {
+        const side = STEP_SIDE[state.step];
+        const need = countOf(d, side);
         if (d[listKey(side)].length !== need) {
           state.notice = `Select exactly ${need} school(s) for ${SIDES[side].name}.`;
           return done();
@@ -722,7 +807,7 @@ async function handle(ctx, i, parts) {
       const nextStep = steps[steps.indexOf(state.step) + 1];
       go(state, nextStep);
       if (nextStep === 'tanks') state.tankKey = teamKeys(d)[0];
-      if (nextStep === 'equipment') { state.eqKeyH = teamKeys(d).find((k) => k[0] === 'H'); state.eqKeyE = teamKeys(d).find((k) => k[0] === 'E'); }
+      if (nextStep === 'equipment') { state.eqKeyH = teamKeys(d).find((k) => k[0] === 'H'); state.eqKeyE = teamKeys(d).find((k) => k[0] === 'E'); state.eqKeyS = teamKeys(d).find((k) => k[0] === 'S'); }
       return done();
     }
     case 'back': {

@@ -105,3 +105,10 @@ Mark VI||Eagle Federation|Light Tank|WWII|1936||1
 M24 Chaffee||Eagle Federation|Light Tank|WWII|1944|Light Tank M24|1
 Centurion Mk.10||Eagle Federation|Medium Tank|WWII|1945|Centurion Mark 10;Centurion Mark.10|1
 Karl-Gerät||Schwalbenheim Kingdom|Self-Propelled Gun|WWII|1940|Karl-Gerät (040/041)|1
+T32E1||Eagle Federation|Heavy Tank|WWII|1945|T32E1, Heavy Tank;T32E1 Heavy Tank|1
+M41 Walker Bulldog||Eagle Federation|Light Tank|WWII|1951|76mm Gun-Tank M41A1 Walker Bulldog;M41A1 Walker Bulldog|1
+M42 Duster||Eagle Federation|Self-Propelled Anti-Aircraft Gun|WWII|1951|M42 40-mm Self-Propelled Anti-Air gun;M42 SPAAG|1
+Panzer I Ausf.B||Schwalbenheim Kingdom|Light Tank|WWII|1935|Panzer I;Panzerkampfwagen I Ausf.B;Sd.Kfz. 101|1
+Panzer II Ausf.F||Schwalbenheim Kingdom|Light Tank|WWII|1941|Panzer II F;Panzerkampfwagen II Ausf.F;Sd.Kfz. 121|1
+Verdeja I||Spain|Light Tank|WWII|1938|Verdeja 1|1
+Verdeja II||Spain|Light Tank|WWII|1939|Verdeja 2|1

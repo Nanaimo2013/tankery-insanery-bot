@@ -27,7 +27,7 @@ const baseShape = {
     z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']),
   ),
   BOT_NAME: str('Tankery Insanery - MTC Match Manager'),
-  BOT_VERSION: str('1.1.2'),
+  BOT_VERSION: str('2.0.0'),
   BACKUP_DIR: str('./backups'),
   ENABLE_DATABASE_BACKUPS: bool(true),
   BACKUP_INTERVAL_HOURS: int(24, 1, 24 * 30),
@@ -35,6 +35,8 @@ const baseShape = {
   MAX_MATCH_TEAMS: int(10, 1, 25),
   MAX_SCHOOLS_PER_MATCH: int(20, 2, 50),
   MAX_PLAYERS_PER_SIDE: int(50, 1, 200),
+  // "Soft lock": a match set to e.g. 5 tanks per side may grow up to this many per side when the option is switched on.
+  SOFT_LOCK_MAX_TANKS: int(8, 1, 200),
   ALLOW_DUPLICATE_SCHOOLS: bool(false),
   ALLOW_PUBLIC_LOADOUT_VIEW: bool(true),
   ALLOW_REFEREE_EXPORT: bool(true),
@@ -46,6 +48,18 @@ const baseShape = {
   EMBED_COLOR_INFO: color('#3498DB'),
   EMBED_COLOR_HAWK: color('#EF4444'),
   EMBED_COLOR_EAGLE: color('#3B82F6'),
+  EMBED_COLOR_SCHWALBEN: color('#22C55E'),
+  // Google Sheet sync (prices + school balances for /school stats)
+  GOOGLE_SHEET_ID: str('1aWQu1tmb-NA4HGASdIrhiBJ0qedAbumOSrFB_szwKP8'),
+  GOOGLE_API_KEY: z.preprocess((v) => (v === '' ? undefined : v), z.string().optional()),
+  SHEET_MARKET_TAB: str('Market calculations'),
+  SHEET_SCHOOLS_TAB: str('School calculations'),
+  SHEET_MARKET_GID: str('0'),
+  SHEET_SCHOOLS_GID: z.preprocess((v) => (v === '' ? undefined : v), z.string().optional()),
+  SHEET_SYNC_ENABLED: bool(true),
+  SHEET_SYNC_MINUTES: int(1440, 1, 10080),
+  // Owner-only /bite command
+  BOT_OWNER_ID: z.preprocess((v) => (v === undefined || v === '' ? '853097698302230579' : v), snowflake),
 };
 
 const discordShape = {
@@ -84,17 +98,22 @@ function loadConfig(env = process.env, opts = {}) {
   return Object.freeze({
     root: ROOT,
     discord: { token: v.DISCORD_TOKEN, clientId: v.CLIENT_ID, guildId: v.GUILD_ID, viewerGuildId: v.VIEWER_GUILD_ID ?? null },
+    owner: { id: v.BOT_OWNER_ID },
+    sheets: {
+      enabled: v.SHEET_SYNC_ENABLED, spreadsheetId: v.GOOGLE_SHEET_ID, apiKey: v.GOOGLE_API_KEY ?? null, intervalMinutes: v.SHEET_SYNC_MINUTES,
+      market: { tab: v.SHEET_MARKET_TAB, gid: v.SHEET_MARKET_GID }, schools: { tab: v.SHEET_SCHOOLS_TAB, gid: v.SHEET_SCHOOLS_GID ?? null },
+    },
     roles: { admin: v.TI_ADMIN_ROLE_ID, referee: v.TI_REFEREE_ROLE_ID },
     channels: { match: v.MATCH_CHANNEL_ID, loadout: v.LOADOUT_CHANNEL_ID, adminLog: v.ADMIN_LOG_CHANNEL_ID },
     databasePath: v.DATABASE_PATH === ':memory:' ? ':memory:' : resolve(v.DATABASE_PATH),
     logLevel: v.LOG_LEVEL,
     bot: { name: v.BOT_NAME, version: v.BOT_VERSION, copyright: "© Nan's Studio's" },
     backups: { enabled: v.ENABLE_DATABASE_BACKUPS, dir: resolve(v.BACKUP_DIR), intervalHours: v.BACKUP_INTERVAL_HOURS, keep: v.BACKUP_KEEP },
-    matches: { maxTeams: v.MAX_MATCH_TEAMS, maxSchools: v.MAX_SCHOOLS_PER_MATCH, maxPlayers: v.MAX_PLAYERS_PER_SIDE, allowDuplicateSchools: v.ALLOW_DUPLICATE_SCHOOLS },
+    matches: { maxTeams: v.MAX_MATCH_TEAMS, maxSchools: v.MAX_SCHOOLS_PER_MATCH, maxPlayers: v.MAX_PLAYERS_PER_SIDE, softLockMax: v.SOFT_LOCK_MAX_TANKS, allowDuplicateSchools: v.ALLOW_DUPLICATE_SCHOOLS },
     access: { publicLoadoutView: v.ALLOW_PUBLIC_LOADOUT_VIEW, refereeExport: v.ALLOW_REFEREE_EXPORT, adminImpliesReferee: v.ADMIN_IMPLIES_REFEREE },
     colors: {
       primary: hex(v.EMBED_COLOR_PRIMARY), success: hex(v.EMBED_COLOR_SUCCESS), error: hex(v.EMBED_COLOR_ERROR),
-      warning: hex(v.EMBED_COLOR_WARNING), info: hex(v.EMBED_COLOR_INFO), hawk: hex(v.EMBED_COLOR_HAWK), eagle: hex(v.EMBED_COLOR_EAGLE),
+      warning: hex(v.EMBED_COLOR_WARNING), info: hex(v.EMBED_COLOR_INFO), hawk: hex(v.EMBED_COLOR_HAWK), eagle: hex(v.EMBED_COLOR_EAGLE), schwalben: hex(v.EMBED_COLOR_SCHWALBEN),
     },
   });
 }

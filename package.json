@@ -1,6 +1,6 @@
 {
   "name": "tankery-insanery-bot",
-  "version": "1.1.0",
+  "version": "2.0.0",
   "description": "Tankery Insanery - MTC Match Manager (Discord bot)",
   "private": true,
   "main": "src/index.js",
@@ -15,6 +15,7 @@
     "deploy": "node scripts/deploy-commands.js",
     "seed": "node scripts/seed.js",
     "reseed": "node scripts/reseed.js",
+    "add:schools": "node scripts/add-missing-schools.js",
     "maintenance": "node scripts/maintenance.js",
     "import:schools": "node scripts/import-schools.js",
     "import:tanks": "node scripts/import-tanks.js",

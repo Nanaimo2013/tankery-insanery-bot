@@ -18,8 +18,8 @@
       "tanks": [
         {
           "name": "M36 Jackson",
-          "quantity": 1,
-          "notes": "Document entry: 90mm GMC Jackson"
+          "quantity": 2,
+          "notes": "Document entry: 90mm GMC M36 (Jackson)"
         },
         {
           "name": "Cromwell V",
@@ -181,6 +181,11 @@
           "name": "VK 16.02",
           "quantity": 2,
           "notes": "Document entry: Versuchskonstruktion. 16.02 Leopard."
+        },
+        {
+          "name": "Panther G",
+          "quantity": 1,
+          "notes": "Document entry: Panther V \"G\" (Sd.Kfz. 171)"
         }
       ],
       "equipment": [
@@ -331,7 +336,10 @@
       "camo": [
         "Ocean Gray 2",
         "RAL 7028",
-        "UKF Olive Drab"
+        "UKF Olive Drab",
+        "Russian Winter",
+        "Dreifarbieg",
+        "Winter Digital"
       ],
       "decals": [
         "74624517956970"
@@ -355,8 +363,18 @@
         },
         {
           "name": "M18 Hellcat",
-          "quantity": 7,
+          "quantity": 6,
           "notes": "Document entry: 76mm Gun Motor Carriage M18"
+        },
+        {
+          "name": "Panther G",
+          "quantity": 2,
+          "notes": "Document entry: Panther V \"G\" (Sd.Kfz. 171)."
+        },
+        {
+          "name": "M18 Super Hellcat",
+          "quantity": 1,
+          "notes": "Document entry: 90mm GMC Super Hellcat"
         }
       ],
       "equipment": [
@@ -364,7 +382,8 @@
         "Repair Torch",
         "Binoculars",
         "Camo Net",
-        "Small Camo Net"
+        "Small Camo Net",
+        "Sandbags"
       ],
       "notes": ""
     },
@@ -453,6 +472,21 @@
           "name": "M18 Hellcat",
           "quantity": 3,
           "notes": "Document entry: 76mm Gun Motor Carriage M18"
+        },
+        {
+          "name": "Pz.III M",
+          "quantity": 1,
+          "notes": "Document entry: Panzer III Ausf. \"M\" (Sd.Kfz. 141)"
+        },
+        {
+          "name": "Stug III G",
+          "quantity": 1,
+          "notes": "Document entry: StuG III (Sd.Kfz. 142)"
+        },
+        {
+          "name": "M18 Super Hellcat",
+          "quantity": 1,
+          "notes": "Document entry: 90mm GMC Super Hellcat"
         }
       ],
       "equipment": [
@@ -546,6 +580,16 @@
           "name": "RSZO-1",
           "quantity": 1,
           "notes": "Document entry: RSZO-1"
+        },
+        {
+          "name": "IS-6",
+          "quantity": 1,
+          "notes": "Document entry: IS-6"
+        },
+        {
+          "name": "IS-1",
+          "quantity": 1,
+          "notes": "Document entry: IS-1 w/ 100mm"
         }
       ],
       "equipment": [
@@ -752,6 +796,16 @@
           "name": "Sd Kfz 251",
           "quantity": 1,
           "notes": "Document entry: Sonderkraftfahrzeug 251."
+        },
+        {
+          "name": "Puma",
+          "quantity": 2,
+          "notes": "Document entry: Sd.Kfz. 234/2 Puma"
+        },
+        {
+          "name": "M18 Super Hellcat",
+          "quantity": 1,
+          "notes": "Document entry: 90mm GMC Super Hellcat."
         }
       ],
       "equipment": [
@@ -821,7 +875,7 @@
         },
         {
           "name": "Panther G",
-          "quantity": 5,
+          "quantity": 2,
           "notes": "Document entry: Panther V \"G\" (Sd.Kfz. 171.)"
         },
         {
@@ -853,6 +907,11 @@
           "name": "T34 Calliope",
           "quantity": 2,
           "notes": "Document entry: 4.5-Inch Multiple Rocket Launcher T34 Calliope."
+        },
+        {
+          "name": "Tiger II",
+          "quantity": 1,
+          "notes": "Document entry: Tiger II VI \"B\" (Sd.Kfz. 182.)"
         }
       ],
       "equipment": [
@@ -906,13 +965,18 @@
         },
         {
           "name": "M4A2E8 Sherman",
-          "quantity": 1,
-          "notes": "Document entry: M4A3 76 W HVSS (M4A3E8) Sherman."
+          "quantity": 3,
+          "notes": "Document entry: M4A3 76 W HVSS (M4A3E8) Sherman"
         },
         {
           "name": "T-34-57",
           "quantity": 2,
           "notes": "Document entry: T-34 (57)"
+        },
+        {
+          "name": "M18 Hellcat",
+          "quantity": 1,
+          "notes": "Document entry: 76mm Gun Motor Carriage M18"
         }
       ],
       "equipment": [
@@ -980,6 +1044,21 @@
           "name": "Karl-Gerät",
           "quantity": 1,
           "notes": "Document entry: Karl-Gerät (040/041)"
+        },
+        {
+          "name": "T32E1",
+          "quantity": 1,
+          "notes": "Document entry: T32E1, Heavy Tank"
+        },
+        {
+          "name": "M41 Walker Bulldog",
+          "quantity": 2,
+          "notes": "Document entry: 76mm Gun-Tank M41A1 Walker Bulldog"
+        },
+        {
+          "name": "M42 Duster",
+          "quantity": 2,
+          "notes": "Document entry: M42 40-mm Self-Propelled Anti-Air gun"
         }
       ],
       "equipment": [
@@ -1088,29 +1167,14 @@
           "notes": "Document entry: Panzer IV \"H\" (Sd.Kfz. 161.)"
         },
         {
-          "name": "Pz.III M",
-          "quantity": 1,
-          "notes": "Document entry: Panzer III \"M\" (Sd.Kfz. 141.)"
-        },
-        {
           "name": "T-34",
           "quantity": 1,
           "notes": "Document entry: T-34 (76)"
         },
         {
-          "name": "BT-5",
-          "quantity": 3,
-          "notes": "Document entry: Bystrohodnyi-5 Light tank."
-        },
-        {
           "name": "M18 Hellcat",
           "quantity": 1,
           "notes": "Document entry: 76mm Gun Motor Carriage M18."
-        },
-        {
-          "name": "JgPz 38t",
-          "quantity": 1,
-          "notes": "Document entry: Jagdpanzer 38t. (Sd.Kfz. 138/2.)"
         },
         {
           "name": "Stug III G",
@@ -1126,6 +1190,11 @@
           "name": "M10 Wolverine",
           "quantity": 1,
           "notes": "Document entry: 3-inch GMC M10 (Wolverine)"
+        },
+        {
+          "name": "Tiger I",
+          "quantity": 1,
+          "notes": "Document entry: Tiger I Ausf. \"H1\". (Sd.Kfz. 181.)"
         }
       ],
       "equipment": [],
@@ -1355,19 +1424,14 @@
           "notes": "Document entry: Sonderkraftfahrzeug 234/2 Puma"
         },
         {
-          "name": "Elefant",
-          "quantity": 1,
-          "notes": "Document entry: Elefant (Sd.Kfz.184)"
-        },
-        {
           "name": "Stug III G",
           "quantity": 2,
           "notes": "Document entry: StuG III \"G\" (Sd.Kfz. 142.)"
         },
         {
-          "name": "M10 Wolverine",
+          "name": "M36 Jackson",
           "quantity": 1,
-          "notes": "Document entry: 3-inch GMC M10 (Wolverine)"
+          "notes": "Document entry: 90mm GMC M36 (Jackson)"
         }
       ],
       "equipment": [
@@ -1455,9 +1519,9 @@
       "special_requirements": [],
       "tanks": [
         {
-          "name": "Pz IV H",
-          "quantity": 1,
-          "notes": "Document entry: Panzer IV \"H\" (Sd.Kfz. 161.)"
+          "name": "Pz.III M",
+          "quantity": 3,
+          "notes": "Document entry: Panzer III \"M\" (Sd.Kfz. 141.) + Panzerkampfwagen III Sd.Kfz. 141. (x2)"
         },
         {
           "name": "Comet Mk.1",
@@ -1465,9 +1529,9 @@
           "notes": "Document entry: Tank, Cruiser, Comet I"
         },
         {
-          "name": "Pz.III M",
-          "quantity": 2,
-          "notes": "Document entry: Panzerkampfwagen III Sd.Kfz. 141."
+          "name": "Elefant",
+          "quantity": 1,
+          "notes": "Document entry: Elefant (Sd.Kfz.186)"
         },
         {
           "name": "SU-85M",
@@ -1475,9 +1539,9 @@
           "notes": "Document entry: SU-85M"
         },
         {
-          "name": "JgPz 38t",
-          "quantity": 3,
-          "notes": "Document entry: Jagdpanzer 38t. (Sd.Kfz. 138/2.)(Hetzer)"
+          "name": "Jagdpanther",
+          "quantity": 2,
+          "notes": "Document entry: Jagdpanther (Sd.Kfz.173.)"
         }
       ],
       "equipment": [],
@@ -1529,6 +1593,91 @@
         "Engineering Tool"
       ],
       "notes": ""
+    },
+    {
+      "name": "Armoured Academy of Zawisza",
+      "short_name": "Zawisza",
+      "country": null,
+      "camo": [
+        "Butan Desert",
+        "ZIT Military Drab",
+        "British Otan 2"
+      ],
+      "decals": [],
+      "special_requirements": [],
+      "tanks": [
+        {
+          "name": "IS-2 1944",
+          "quantity": 3,
+          "notes": "Document entry: IS-2 Mod. 1944."
+        },
+        {
+          "name": "Panther G",
+          "quantity": 2,
+          "notes": "Document entry: Panther V \"G\" (Sd.Kfz. 171)"
+        },
+        {
+          "name": "M4A2E8 Sherman",
+          "quantity": 2,
+          "notes": "Document entry: M4A3 76 W HVSS (M4A3E8) Sherman."
+        },
+        {
+          "name": "T-34-85",
+          "quantity": 3,
+          "notes": "Document entry: T-34 (85)"
+        }
+      ],
+      "equipment": [],
+      "notes": "Main decal colour not given in the document."
+    },
+    {
+      "name": "Kebab High School",
+      "short_name": "Kebab",
+      "country": null,
+      "camo": [],
+      "decals": [],
+      "special_requirements": [],
+      "tanks": [
+        {
+          "name": "L3/35",
+          "quantity": 1,
+          "notes": "Document entry: Carro Veloce CV.35 \"Tankette\"."
+        },
+        {
+          "name": "M36 Jackson",
+          "quantity": 1,
+          "notes": "Document entry: M36 Jackson."
+        },
+        {
+          "name": "Panther G",
+          "quantity": 2,
+          "notes": "Document entry: Panther \"G\" V (Sd.Kfz. 171.)"
+        },
+        {
+          "name": "T-34E",
+          "quantity": 3,
+          "notes": "Document entry: T-34E"
+        },
+        {
+          "name": "T-34-57",
+          "quantity": 3,
+          "notes": "Document entry: T-34 (57)"
+        }
+      ],
+      "equipment": [],
+      "notes": "Main decal colour not given in the document."
+    },
+    {
+      "name": "Blue Division High School",
+      "short_name": "Blue Division",
+      "country": "Spain",
+      "camo": [],
+      "decals": [],
+      "special_requirements": [],
+      "tanks": [
+      ],
+      "equipment": [],
+      "notes": "Added from the Girls und Panzer wiki, NOT from the Japan Senshadou League loadout document. Camo, decals and equipment are not filled in - set them with the admin commands or update this entry from the document."
     }
   ]
 }

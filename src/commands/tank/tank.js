@@ -66,8 +66,10 @@ async function execute(ctx, i) {
       if (!res.length) return reply(i, eph({ embeds: [ctx.embeds.warning(`No vehicles matched “${q}”. Try a shorter term, e.g. \`tiger\`.`, '🔎 No results')] }));
       return reply(i, eph(lists.render(ctx, 'tank', 0, q.replace(/[:|]/g, ' ').slice(0, 40), i.user)));
     }
-    case 'info':
-      return reply(i, eph({ embeds: [ctx.embeds.tank(tankOpt(ctx, i))] }));
+    case 'info': {
+      const tank = tankOpt(ctx, i);
+      return reply(i, eph({ embeds: [ctx.embeds.tank(tank, s.sheets.tankPrice(tank.id))] }));
+    }
     case 'add': {
       const tank = s.tanks.add(
         {

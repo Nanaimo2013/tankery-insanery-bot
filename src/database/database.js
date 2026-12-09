@@ -38,6 +38,7 @@ function openDatabase(file) {
     db.close();
     throw err;
   }
+  allowThirdSide(db);
   db.exec(fs.readFileSync(SCHEMA_FILE, 'utf8'));
   ensureColumns(db);
   runMigrations(db);
@@ -56,7 +57,45 @@ const ADDED_COLUMNS = [
   ['matches', 'banned_maps', "TEXT NOT NULL DEFAULT '[]'"],
   ['matches', 'volunteer_blocked_schools', "TEXT NOT NULL DEFAULT '[]'"],
   ['matches', 'terms_notes', 'TEXT'],
+  ['matches', 'lending_allowed', 'INTEGER NOT NULL DEFAULT 0'],
+  ['matches', 'round_mode', "TEXT NOT NULL DEFAULT 'MIXED'"],
+  ['matches', 'soft_lock', 'INTEGER NOT NULL DEFAULT 0'],
+  ['matches', 'mode', "TEXT NOT NULL DEFAULT 'STANDARD'"],
+  ['matches', 'schwalben_count', 'INTEGER NOT NULL DEFAULT 0'],
+  ['matches', 'schwalben_players', 'INTEGER'],
+  ['matches', 'schwalben_wins', 'INTEGER NOT NULL DEFAULT 0'],
 ];
+
+/**
+ * Free-for-all matches add a third team ('S'). Databases made before that have CHECK constraints that only allow 'H'/'E'
+ * (match_teams.side, matches.winner) and SQLite cannot change a CHECK in place, so those two tables are rebuilt once with the
+ * wider constraints. Every row (and id) is copied unchanged. Runs before schema.sql; a brand-new database needs nothing.
+ */
+function allowThirdSide(db) {
+  const create = (name) => db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?").get(name)?.sql ?? '';
+  const need = ['match_teams', 'matches'].filter((t) => create(t) && !create(t).includes("'S'"));
+  if (!need.length) return;
+  db.pragma('foreign_keys = OFF'); // so dropping the old table does not cascade into match_vehicles / match_equipment
+  try {
+    db.transaction(() => {
+      for (const t of need) {
+        const cols = db.prepare(`PRAGMA table_info('${t}')`).all().map((c) => `"${c.name}"`).join(', ');
+        const widened = create(t)
+          .replace("IN ('H','E','DRAW')", "IN ('H','E','S','DRAW')")
+          .replace("IN ('H','E')", "IN ('H','E','S')")
+          .replace(new RegExp(`^CREATE TABLE\\s+(?:IF NOT EXISTS\\s+)?["\`]?${t}["\`]?`, 'i'), `CREATE TABLE ${t}__new`);
+        db.exec(widened);
+        db.exec(`INSERT INTO ${t}__new (${cols}) SELECT ${cols} FROM ${t}`);
+        db.exec(`DROP TABLE ${t}`);
+        db.exec(`ALTER TABLE ${t}__new RENAME TO ${t}`);
+      }
+      const broken = db.prepare('PRAGMA foreign_key_check').all();
+      if (broken.length) throw new Error(`Upgrading the match tables left ${broken.length} broken reference(s); nothing was changed.`);
+    })();
+  } finally {
+    db.pragma('foreign_keys = ON');
+  }
+}
 
 function ensureColumns(db) {
   for (const [table, column, type] of ADDED_COLUMNS) {

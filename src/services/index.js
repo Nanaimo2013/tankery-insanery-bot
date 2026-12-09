@@ -19,6 +19,9 @@ const { MatchService } = require('./MatchService');
 const { BackupService } = require('./BackupService');
 const { ValidationService } = require('./ValidationService');
 const { MaintenanceService } = require('./MaintenanceService');
+const { BiteService } = require('./BiteService');
+const { SheetsService } = require('./SheetsService');
+const { StatsService } = require('./StatsService');
 
 /** Wire every service together. Used by the bot, scripts and tests. */
 function createServices(config, { db, embeds, getClient } = {}) {
@@ -35,7 +38,10 @@ function createServices(config, { db, embeds, getClient } = {}) {
   const backups = new BackupService(database, { config, audit });
   const validation = new ValidationService(database, { settings, mtc, loadouts, schools });
   const maintenance = new MaintenanceService(database, { audit });
-  return { config, db: database, audit, settings, permissions, tanks, equipment, schools, mtc, loadouts, matches, backups, validation, maintenance };
+  const bites = new BiteService(database);
+  const sheets = new SheetsService(database, { config, tanks, equipment, schools, settings, audit });
+  const stats = new StatsService(database, { loadouts, schools, sheets });
+  return { config, db: database, audit, settings, permissions, tanks, equipment, schools, mtc, loadouts, matches, backups, validation, maintenance, bites, sheets, stats };
 }
 
 module.exports = { createServices, getConfig };

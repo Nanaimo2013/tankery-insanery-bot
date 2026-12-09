@@ -50,6 +50,7 @@ async function main() {
     log.info(`${signal} received - shutting down`);
     try {
       ctx.services.backups.stop();
+      ctx.services.sheets.stop();
       await client.destroy();
       ctx.services.db.close();
     } catch (err) {
