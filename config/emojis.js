@@ -17,9 +17,7 @@ const E = (name, id) => Object.freeze({ name, id });
 const TEAM_EMOJIS = Object.freeze({
   H: E('Hawk_Republic', '1555319838682124308'),
   E: E('Eage_Federation', '1555328175276425348'),
-  // Schwalbenheim Kingdom (free for all) has no custom emoji yet: a plain emoji is used. To use a custom one, replace this
-  // line with E('Schwalbenheim', '<emoji id>') like the two above.
-  S: Object.freeze({ unicode: '🟩' }),
+  S: E('Schwalbenheim', '1555319927295180801')
 });
 
 /** [pattern matched against the lower-cased school name with everything, emoji] */
